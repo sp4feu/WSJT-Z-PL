@@ -8623,13 +8623,13 @@ i lokatora DX po wysłaniu 73 albo komunikatu tekstowego.</translation>
     </message>
     <message>
         <location line="+7"/>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Check to have QSOs logged automatically, when complete.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Zaznacz, aby QSO były zapisywane automatycznie po zakończeniu.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Check to have completed QSOs logged automatically, in contests and in normal operation.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Zaznacz, aby zakończone QSO były zapisywane automatycznie, zarówno w zawodach, jak i w zwykłej pracy.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Log automatically (contesting only)</source>
-        <translation>Zapisuj automatycznie (tylko zawody)</translation>
+        <source>Log automatically</source>
+        <translation>Zapisuj automatycznie</translation>
     </message>
     <message>
         <location line="+17"/>
