@@ -41,6 +41,7 @@ public:
   // forward everything else to wrapped Transceiver
   void start (unsigned sequence_number) noexcept override {wrapped_->start (sequence_number);}
   void stop () noexcept override {wrapped_->stop ();}
+  void power_down () noexcept override {wrapped_->power_down ();}
 
 private:
   void handle_update (TransceiverState const&, unsigned seqeunce_number);

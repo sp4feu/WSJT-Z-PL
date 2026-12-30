@@ -6,9 +6,15 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>760</width>
+    <width>1000</width>
     <height>668</height>
    </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>1000</width>
+    <height>0</height>
+   </size>
   </property>
   <property name="windowTitle">
    <string>Settings</string>
@@ -1350,6 +1356,26 @@ radio interface behave as expected.</string>
            </property>
            <property name="minimum">
             <number>1</number>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="rig_power_check_box">
+           <property name="toolTip">
+            <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Power the radio on when the program starts and CAT opens, if the radio and Hamlib support it. The radio must still have DC power and a live CAT connection. A fully unpowered radio cannot be switched on over CAT.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+           </property>
+           <property name="text">
+            <string>On</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="rig_power_off_check_box">
+           <property name="toolTip">
+            <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Power the radio off when the program closes, if the radio and Hamlib support it. Test CAT and ordinary settings changes leave the radio powered.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+           </property>
+           <property name="text">
+            <string>Off Rig power</string>
            </property>
           </widget>
          </item>
@@ -4162,6 +4188,8 @@ Right click for insert and delete options.</string>
   <tabstop>CW_id_interval_spin_box</tabstop>
   <tabstop>rig_combo_box</tabstop>
   <tabstop>CAT_poll_interval_spin_box</tabstop>
+  <tabstop>rig_power_check_box</tabstop>
+  <tabstop>rig_power_off_check_box</tabstop>
   <tabstop>CAT_port_combo_box</tabstop>
   <tabstop>CAT_serial_baud_combo_box</tabstop>
   <tabstop>CAT_default_bit_radio_button</tabstop>

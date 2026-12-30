@@ -184,6 +184,8 @@ public:
     , do_pwr_ {false}
     , do_pwr2_ {false}
     , do_swr_ {false}
+    , rig_power_on_ {false}
+    , rig_power_off_ {false}
   {
   }
 
@@ -207,6 +209,8 @@ public:
     , do_pwr_ {read_pwr_swr_}
     , do_pwr2_ {read_pwr_swr_}
     , do_swr_ {read_pwr_swr_}
+    , rig_power_on_ {!is_dummy_ && (params.poll_interval & rig__power) == rig__power}
+    , rig_power_off_ {!is_dummy_ && (params.poll_interval & rig__power_off) == rig__power_off}
   {
   }
 
@@ -252,6 +256,9 @@ public:
   bool do_pwr_;                 // rig reports RFPOWER_METER_WATTS
   bool do_pwr2_;                // rig reports RFPOWER setting
   bool do_swr_;                 // rig reports SWR
+  bool rig_power_on_;           // user asked to power the rig on when CAT opens
+  bool rig_power_off_;          // user asked to power the rig off when the program closes
+  void ensure_rig_powered_on ();
 
   static int debug_callback (enum rig_debug_level_e level, rig_ptr_t arg, char const * format, va_list ap);
 };
@@ -633,6 +640,16 @@ HamlibTransceiver::HamlibTransceiver (logger_type * logger,
   // Make Icom CAT split commands less glitchy
   m_->set_conf ("no_xchg", "1");
 
+  // Ask Hamlib to power the rig on while opening. Yaesu newcat, including
+  // the FT-991, does this from auto_power_on. Hamlib 4.5 refuses rig_open
+  // when the radio reports power off unless auto_power_on is set.
+  // Do not set auto_power_off: that would power the radio down on every
+  // CAT close, including Test CAT.
+  if (m_->rig_power_on_)
+    {
+      m_->set_conf ("auto_power_on", "1");
+    }
+
   // do this late to allow any configuration option to be overriden
   load_user_settings ();
 
@@ -702,6 +719,7 @@ int HamlibTransceiver::do_start ()
   }
 
   m_->error_check (rig_open (m_->rig_.data ()), tr ("opening connection to rig"));
+  m_->ensure_rig_powered_on ();
 
   // reset dynamic state
   m_->one_VFO_ = false;
@@ -941,6 +959,56 @@ int HamlibTransceiver::do_start ()
 
   CAT_TRACE ("finished start " << state () << " reversed=" << m_->reversed_ << " resolution=" << resolution);
   return resolution;
+}
+
+void HamlibTransceiver::impl::ensure_rig_powered_on ()
+{
+  if (!rig_power_on_ || is_dummy_ || !rig_)
+    {
+      return;
+    }
+
+  if (!rig_get_function_ptr (model_, RIG_FUNCTION_SET_POWERSTAT))
+    {
+      CAT_TRACE ("rig power on requested, but this Hamlib model cannot set power");
+      return;
+    }
+
+  powerstat_t status {RIG_POWER_UNKNOWN};
+  int const status_rc = rig_get_function_ptr (model_, RIG_FUNCTION_GET_POWERSTAT)
+    ? rig_get_powerstat (rig_.data (), &status)
+    : -RIG_ENAVAIL;
+  if (RIG_OK == status_rc && RIG_POWER_ON == status)
+    {
+      CAT_TRACE ("rig already powered on");
+      return;
+    }
+
+  // A radio that is off may not answer the power query. Still try to
+  // switch it on while the CAT port is open.
+  CAT_TRACE ("powering rig on, status_rc=" << status_rc << " status=" << status);
+  error_check (rig_set_powerstat (rig_.data (), RIG_POWER_ON), tr ("switching the rig on"));
+}
+
+void HamlibTransceiver::power_down () noexcept
+{
+  if (!m_->rig_power_off_ || m_->is_dummy_ || !m_->rig_)
+    {
+      return;
+    }
+
+  if (!rig_get_function_ptr (m_->model_, RIG_FUNCTION_SET_POWERSTAT))
+    {
+      CAT_TRACE ("rig power off requested, but this Hamlib model cannot set power");
+      return;
+    }
+
+  CAT_TRACE ("powering rig off");
+  auto const rc = rig_set_powerstat (m_->rig_.data (), RIG_POWER_OFF);
+  if (RIG_OK != rc)
+    {
+      CAT_WARNING ("rig power off failed: " << rc);
+    }
 }
 
 void HamlibTransceiver::do_stop ()

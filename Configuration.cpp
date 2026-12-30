@@ -572,6 +572,8 @@ private:
   Q_SLOT void on_CAT_stop_bits_button_group_buttonClicked (int);
   Q_SLOT void on_CAT_handshake_button_group_buttonClicked (int);
   Q_SLOT void on_CAT_poll_interval_spin_box_valueChanged (int);
+  Q_SLOT void on_rig_power_check_box_clicked (bool);
+  Q_SLOT void on_rig_power_off_check_box_clicked (bool);
   Q_SLOT void on_split_mode_button_group_buttonClicked (int);
   Q_SLOT void on_test_CAT_push_button_clicked ();
   Q_SLOT void on_test_PTT_push_button_clicked (bool checked);
@@ -637,6 +639,7 @@ private:
   Q_SIGNAL void set_transceiver (Transceiver::TransceiverState const&,
                                  unsigned sequence_number) const;
   Q_SIGNAL void stop_transceiver () const;
+  Q_SIGNAL void power_down_transceiver () const;
 
   Configuration * const self_;	// back pointer to public interface
 
@@ -802,6 +805,8 @@ private:
   bool pwrBandTuneMemory_;
   bool PWR_and_SWR_;
   bool check_SWR_;
+  bool rig_power_;
+  bool rig_power_off_;
   bool highlight_DXcall_;
   bool highlight_DXgrid_;
 
@@ -1107,6 +1112,16 @@ int Configuration::transceiver_resolution () const
 void Configuration::transceiver_offline ()
 {
   LOG_TRACE (m_->cached_rig_state_);
+  m_->close_rig ();
+}
+
+void Configuration::transceiver_shutdown ()
+{
+  LOG_TRACE (m_->cached_rig_state_);
+  if (m_->rig_active_ && m_->rig_power_off_)
+    {
+      Q_EMIT m_->power_down_transceiver ();
+    }
   m_->close_rig ();
 }
 
@@ -1442,6 +1457,9 @@ Configuration::impl::impl (Configuration * self, QNetworkAccessManager * network
   , dns_lookup_id_ {-1}
 {
   ui_->setupUi (this);
+
+  rig_power_ = false;
+  rig_power_off_ = false;
 
   {
     // Make sure the default save directory exists
@@ -1822,6 +1840,8 @@ void Configuration::impl::initialize_models ()
     }
   ui_->TX_audio_source_button_group->button (rig_params_.audio_source)->setChecked (true);
   ui_->CAT_poll_interval_spin_box->setValue (rig_params_.poll_interval & 0xffff);
+  ui_->rig_power_check_box->setChecked (rig_power_);
+  ui_->rig_power_off_check_box->setChecked (rig_power_off_);
   ui_->opCallEntry->setText (opCall_);
   ui_->udp_server_line_edit->setEnabled(false);
   ui_->udp_server_line_edit->setText (udp_server_name_);
@@ -2143,6 +2163,8 @@ void Configuration::impl::read_settings ()
   pwrBandTxMemory_ = settings_->value("pwrBandTxMemory",false).toBool ();
   pwrBandTuneMemory_ = settings_->value("pwrBandTuneMemory",false).toBool ();
   PWR_and_SWR_ = settings_->value ("PWRandSWR", false).toBool ();
+  rig_power_ = settings_->value ("RigPower", false).toBool ();
+  rig_power_off_ = settings_->value ("RigPowerOff", false).toBool ();
   check_SWR_ = settings_->value ("CheckSWR", false).toBool ();
   highlight_DXcall_ = settings_->value("highlight_DXcall",false).toBool ();
   highlight_DXgrid_ = settings_->value("highlight_DXgrid",false).toBool ();
@@ -2356,6 +2378,8 @@ void Configuration::impl::write_settings ()
   settings_->setValue ("pwrBandTxMemory", pwrBandTxMemory_);
   settings_->setValue ("pwrBandTuneMemory", pwrBandTuneMemory_);
   settings_->setValue ("PWRandSWR", PWR_and_SWR_);
+  settings_->setValue ("RigPower", rig_power_);
+  settings_->setValue ("RigPowerOff", rig_power_off_);
   settings_->setValue ("CheckSWR", check_SWR_);
   settings_->setValue ("Region", QVariant::fromValue (region_));
   settings_->setValue ("AutoGrid", use_dynamic_grid_);
@@ -2433,6 +2457,15 @@ void Configuration::impl::set_rig_invariants ()
   ui_->CAT_poll_interval_label->setEnabled (!asynchronous_CAT);
   ui_->CAT_poll_interval_spin_box->setEnabled (!asynchronous_CAT);
 
+  auto const rig_name = ui_->rig_combo_box->currentText ();
+  bool const rig_power_supported =
+    TransceiverFactory::basic_transceiver_name_ != rig_name
+    && !rig_name.startsWith ("OmniRig")
+    && !rig_name.startsWith ("DX Lab")
+    && !rig_name.startsWith ("Ham Radio");
+  ui_->rig_power_check_box->setEnabled (rig_power_supported);
+  ui_->rig_power_off_check_box->setEnabled (rig_power_supported);
+
   auto port_type = transceiver_factory_.CAT_port_type (rig);
 
   bool is_serial_CAT (TransceiverFactory::Capabilities::serial == port_type);
@@ -2477,6 +2510,8 @@ void Configuration::impl::set_rig_invariants ()
       ui_->PWR_and_SWR_check_box->setEnabled (false);
       ui_->check_SWR_check_box->setChecked (false);
       ui_->check_SWR_check_box->setEnabled (false);
+      ui_->rig_power_check_box->setEnabled (false);
+      ui_->rig_power_off_check_box->setEnabled (false);
     }
   else
     {
@@ -2702,6 +2737,8 @@ TransceiverFactory::ParameterPack Configuration::impl::gather_rig_data ()
   result.rts_high = ui_->force_RTS_combo_box->isEnabled () && 1 == ui_->force_RTS_combo_box->currentIndex ();
   result.poll_interval = ui_->CAT_poll_interval_spin_box->value ();
   if (ui_->PWR_and_SWR_check_box->isChecked ()) result.poll_interval |= do__pwr;
+  if (ui_->rig_power_check_box->isEnabled () && ui_->rig_power_check_box->isChecked ()) result.poll_interval |= rig__power;
+  if (ui_->rig_power_off_check_box->isEnabled () && ui_->rig_power_off_check_box->isChecked ()) result.poll_interval |= rig__power_off;
   if (is_tci_ && ui_->tci_audio_check_box->isChecked ()) result.poll_interval |= tci__audio;
   result.ptt_type = static_cast<TransceiverFactory::PTTMethod> (ui_->PTT_method_button_group->checkedId ());
   result.ptt_port = ui_->PTT_port_combo_box->currentText ();
@@ -2876,6 +2913,8 @@ void Configuration::impl::accept ()
   pwrBandTuneMemory_ = ui_->checkBoxPwrBandTuneMemory->isChecked ();
   PWR_and_SWR_ = ui_->PWR_and_SWR_check_box->isChecked ();
   check_SWR_ = ui_->check_SWR_check_box->isChecked ();
+  rig_power_ = ui_->rig_power_check_box->isChecked ();
+  rig_power_off_ = ui_->rig_power_off_check_box->isChecked ();
   opCall_=ui_->opCallEntry->text();
   OTPinterval_=ui_->sbOTPinterval->value();
   OTPSeed_=ui_->OTPSeed->text();
@@ -3274,6 +3313,16 @@ void Configuration::impl::on_CAT_stop_bits_button_group_buttonClicked (int /* id
 }
 
 void Configuration::impl::on_CAT_poll_interval_spin_box_valueChanged (int /* value */)
+{
+  set_rig_invariants ();
+}
+
+void Configuration::impl::on_rig_power_check_box_clicked (bool /* checked */)
+{
+  set_rig_invariants ();
+}
+
+void Configuration::impl::on_rig_power_off_check_box_clicked (bool /* checked */)
 {
   set_rig_invariants ();
 }
@@ -4000,6 +4049,7 @@ bool Configuration::impl::open_rig (bool force)
           // setup thread safe startup and close down semantics
           rig_connections_ << connect (this, &Configuration::impl::start_transceiver, rig.get (), &Transceiver::start);
           rig_connections_ << connect (this, &Configuration::impl::stop_transceiver, rig.get (), &Transceiver::stop);
+          rig_connections_ << connect (this, &Configuration::impl::power_down_transceiver, rig.get (), &Transceiver::power_down, Qt::BlockingQueuedConnection);
 
           auto p = rig.release ();	// take ownership
 

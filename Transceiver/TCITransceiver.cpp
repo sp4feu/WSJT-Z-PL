@@ -517,12 +517,6 @@ void TCITransceiver::do_stop ()
       rx2_enable (false);
     }
   }
-  if (_power_ && rig_power_off_ && tci_Ready && inConnected) {
-    rig_power(false);
-    mysleep1(500);
-    CAT_TRACE ("TCI power down\n");
-    //printf ("TCI power down\n");
-  }
   tci_Ready = false;
   if (commander_)
   {
@@ -1009,6 +1003,18 @@ void TCITransceiver::rig_split ()
   mysleep5(500);
   busy_split_ = false;
   if (requested_split_ == split_) update_split (split_);
+}
+
+void TCITransceiver::power_down () noexcept
+{
+  if (!rig_power_off_ || !_power_ || !tci_Ready || !inConnected)
+    {
+      return;
+    }
+
+  rig_power (false);
+  mysleep1 (500);
+  CAT_TRACE ("TCI power down");
 }
 
 void TCITransceiver::rig_power (bool on)

@@ -2254,6 +2254,10 @@ Błąd: %2 - %3</translation>
         <source>setting PTT off</source>
         <translation>wyłączanie PTT</translation>
     </message>
+    <message>
+        <source>switching the rig on</source>
+        <translation>włączanie radia</translation>
+    </message>
 </context>
 <context>
     <name>IARURegions</name>
@@ -8264,6 +8268,22 @@ interfejsie radiowym zachowuje się zgodnie z oczekiwaniem.</translation>
         <location line="+3"/>
         <source> s</source>
         <translation> s</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Power the radio on when the program starts and CAT opens, if the radio and Hamlib support it. The radio must still have DC power and a live CAT connection. A fully unpowered radio cannot be switched on over CAT.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Włącz radio przy starcie programu i otwarciu CAT, jeśli radio i Hamlib to obsługują. Radio musi nadal mieć zasilanie i działające połączenie CAT. Całkowicie wyłączonego z sieci radia nie da się włączyć przez CAT.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Wł.</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Power the radio off when the program closes, if the radio and Hamlib support it. Test CAT and ordinary settings changes leave the radio powered.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Wyłącz radio przy zamykaniu programu, jeśli radio i Hamlib to obsługują. Test CAT i zwykłe zmiany ustawień pozostawiają radio włączone.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Off Rig power</source>
+        <translation>Wył. zasilanie radia</translation>
     </message>
     <message>
         <location line="+25"/>

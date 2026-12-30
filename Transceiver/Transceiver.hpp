@@ -226,6 +226,10 @@ public:
   Q_SLOT virtual void start (unsigned sequence_number) noexcept = 0;
   Q_SLOT virtual void stop () noexcept = 0;
 
+  // Power the rig off. Used when the program closes and the user asked
+  // for that. Implementations that cannot switch rig power do nothing.
+  Q_SLOT virtual void power_down () noexcept {}
+
   //
   // asynchronous status updates
   //
