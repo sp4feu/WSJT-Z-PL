@@ -1368,6 +1368,35 @@ radio interface behave as expected.</string>
          </property>
         </spacer>
        </item>
+       <item row="12" column="2">
+        <widget class="QGroupBox" name="rig_data_group_box">
+         <property name="title">
+          <string>Rig Data</string>
+         </property>
+         <layout class="QGridLayout" name="gridLayout_25">
+          <item row="0" column="0">
+           <widget class="QCheckBox" name="PWR_and_SWR_check_box">
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Read and display transmit PWR and SWR of your rig.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+            <property name="text">
+             <string>Read and display PWR and SWR</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QCheckBox" name="check_SWR_check_box">
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Stop transmitting immediately when SWR exceeds 2.5.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+            <property name="text">
+             <string>Halt Tx when SWR &gt; 2.5</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
        <item row="12" column="0">
         <widget class="QGroupBox" name="hamlib_groupBox">
          <property name="title">
@@ -3736,6 +3765,16 @@ Right click for insert and delete options.</string>
              </property>
              <property name="text">
               <string>Display colours/dxcc for all messages</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0" colspan="3">
+            <widget class="QCheckBox" name="cb_strikeWorked">
+             <property name="toolTip">
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Draw a line through stations already worked on the current band. CQ callers that have not been worked keep their normal highlighting.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             </property>
+             <property name="text">
+              <string>Strike through worked stations</string>
              </property>
             </widget>
            </item>

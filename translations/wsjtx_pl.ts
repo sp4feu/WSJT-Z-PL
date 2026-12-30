@@ -543,7 +543,7 @@
 <context>
     <name>Configuration::impl</name>
     <message>
-        <location filename="../Configuration.cpp" line="+1416"/>
+        <location filename="../Configuration.cpp" line="+1418"/>
         <location line="+183"/>
         <location line="+28"/>
         <source>&amp;Delete</source>
@@ -596,7 +596,7 @@
         <translation>&amp;Resetuj</translation>
     </message>
     <message>
-        <location line="+832"/>
+        <location line="+835"/>
         <source>Serial Port:</source>
         <translation>Port szeregowy:</translation>
     </message>
@@ -704,7 +704,7 @@ Format:
         <translation>Trwa wyszukiwanie DNS, spróbuj ponownie później</translation>
     </message>
     <message>
-        <location line="+413"/>
+        <location line="+414"/>
         <source>Reset Decode Highlighting</source>
         <translation>Resetuj wyróżnianie dekodowań</translation>
     </message>
@@ -1343,7 +1343,7 @@ Błąd: %2 - %3</translation>
 <context>
     <name>DisplayText</name>
     <message>
-        <location filename="../widgets/displaytext.cpp" line="+39"/>
+        <location filename="../widgets/displaytext.cpp" line="+40"/>
         <source>&amp;Erase</source>
         <translation>&amp;Wyczyść</translation>
     </message>
@@ -1831,7 +1831,7 @@ Błąd: %2 - %3</translation>
 <context>
     <name>FrequencyDialog</name>
     <message>
-        <location filename="../Configuration.cpp" line="-4005"/>
+        <location filename="../Configuration.cpp" line="-4011"/>
         <source>Add Frequency</source>
         <translation>Dodaj częstotliwość</translation>
     </message>
@@ -5977,6 +5977,34 @@ Serwer UDP %2:%3</translation>
         <source>&lt;a href=&quot;toggle_ba_view&quot; style=&quot;text-decoration:none; color:inherit;&quot;&gt;%1&lt;/a&gt;</source>
         <translation>&lt;a href=&quot;toggle_ba_view&quot; style=&quot;text-decoration:none; color:inherit;&quot;&gt;%1&lt;/a&gt;</translation>
     </message>
+    <message>
+        <location filename="../widgets/mainwindow.ui" line="+0"/>
+        <source>Transmit power reported by the radio. The Pwr slider sets Tx audio level.</source>
+        <translation>Moc nadawania zgłoszona przez radio. Suwak Pwr ustawia poziom audio TX.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/mainwindow.cpp" line="+0"/>
+        <source>%1 W</source>
+        <translation>%1 W</translation>
+    </message>
+    <message>
+        <location filename="../widgets/mainwindow.cpp" line="+0"/>
+        <source>SWR: %1</source>
+        <translation>SWR: %1</translation>
+    </message>
+    <message>
+        <location filename="../widgets/mainwindow.cpp" line="+0"/>
+        <source>SWR &gt; 2.5 !!!
+
+Transmission was stopped
+
+Check your antenna</source>
+        <translation>SWR &gt; 2,5 !!!
+
+Nadawanie zostało zatrzymane
+
+Sprawdź antenę</translation>
+    </message>
 </context>
 <context>
     <name>MessageAveraging</name>
@@ -8337,12 +8365,12 @@ okresów nadawania.</translation>
     <message>
         <location line="-48"/>
         <location line="+53"/>
-        <location line="+2464"/>
+        <location line="+2474"/>
         <source>Both</source>
         <translation>Oba</translation>
     </message>
     <message>
-        <location line="-2503"/>
+        <location line="-2513"/>
         <source>Select the audio CODEC to use for receiving.</source>
         <translation>Wybierz kodek audio używany do odbioru.</translation>
     </message>
@@ -9454,6 +9482,16 @@ Kliknij prawym, aby wstawić lub usunąć.</translation>
     </message>
     <message>
         <location line="+7"/>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Draw a line through stations already worked on the current band. CQ callers that have not been worked keep their normal highlighting.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Przekreślaj stacje już zrobione na bieżącym paśmie. Stacje wołające CQ, których jeszcze nie zrobiono, zachowują zwykłe wyróżnienie.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Strike through worked stations</source>
+        <translation>Przekreślaj stacje już zrobione</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>Separator color</source>
         <translation>Kolor separatora</translation>
     </message>
@@ -9626,6 +9664,31 @@ Kliknij prawym, aby wstawić lub usunąć.</translation>
         <location line="+14"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Discard (Cancel) or apply (OK) configuration changes including&lt;/p&gt;&lt;p&gt;resetting the radio interface and applying any soundcard changes&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Odrzuć (Anuluj) albo zastosuj (OK) zmiany konfiguracji, w tym&lt;/p&gt;&lt;p&gt;ponowne ustawienie interfejsu radia i zastosowanie zmian karty dźwiękowej&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>Rig Data</source>
+        <translation>Dane radia</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Read and display transmit PWR and SWR of your rig.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Odczytuj i pokazuj moc nadawania (PWR) oraz SWR radiostacji.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>Read and display PWR and SWR</source>
+        <translation>Odczytuj i pokazuj PWR i SWR</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Stop transmitting immediately when SWR exceeds 2.5.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Natychmiast przerwij nadawanie, gdy SWR przekroczy 2,5.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>Halt Tx when SWR &gt; 2.5</source>
+        <translation>Zatrzymaj TX przy SWR &gt; 2,5</translation>
     </message>
 </context>
 <context>

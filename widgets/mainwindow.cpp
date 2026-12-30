@@ -1379,6 +1379,13 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
 */
 
     ui->verticalLayout_3->setAlignment(ui->outAttenuation, Qt::AlignHCenter);
+    if (m_config.PWR_and_SWR ())
+      {
+        qreal pointSize = m_config.text_font ().pointSizeF ();
+        ui->label_16->setMinimumWidth (2.8 * pointSize + 8);
+        ui->label_16->setAlignment (Qt::AlignCenter);
+        ui->outAttenuation->setMinimumWidth (2.8 * pointSize + 8);
+      }
     ui->w_callInfo->setVisible(ui->actionCall_info->isChecked());
     ui->label_3->setText(tr("<a href=\"qrz-lookup\">DX Call</a>"));
     ui->label_3->setTextInteractionFlags(Qt::TextBrowserInteraction);
@@ -2852,6 +2859,29 @@ void MainWindow::on_actionSettings_triggered()               //Setup Dialog
       ui->labDXped->setStyleSheet("QLabel {background-color: red; color: white;}");
     set_mode(m_mode);
     configActiveStations();
+    if (m_config.PWR_and_SWR ())
+      {
+        qreal pointSize = m_config.text_font ().pointSizeF ();
+        ui->label_16->setMinimumWidth (2.8 * pointSize + 8);
+        ui->label_16->setAlignment (Qt::AlignCenter);
+        ui->outAttenuation->setMinimumWidth (2.8 * pointSize + 8);
+        if (!band_hopping_label.isVisible ())
+          {
+            statusBar ()->addPermanentWidget (&band_hopping_label);
+            band_hopping_label.setMinimumSize (QSize {80, 18});
+            band_hopping_label.show ();
+          }
+      }
+    else
+      {
+        ui->label_16->setText (tr (" Pwr"));
+        if (m_mode != "WSPR" && band_hopping_label.isVisible ())
+          {
+            band_hopping_label.setText (QString {});
+            band_hopping_label.setStyleSheet (QString {});
+            statusBar ()->removeWidget (&band_hopping_label);
+          }
+      }
     keep_frequency = false;
     inSettings = false;
   } else {
@@ -3579,6 +3609,10 @@ void MainWindow::createStatusBar()                           //createStatusBar
   band_hopping_label.setAlignment (Qt::AlignHCenter);
   band_hopping_label.setMinimumSize (QSize {90, 18});
   band_hopping_label.setFrameStyle (QFrame::Panel | QFrame::Sunken);
+  if (m_config.PWR_and_SWR ())
+    {
+      statusBar ()->addPermanentWidget (&band_hopping_label);
+    }
 
   statusBar()->addPermanentWidget(&progressBar);
   progressBar.setMinimumSize (QSize {150, 18});
@@ -3780,7 +3814,7 @@ void MainWindow::setup_status_bar (bool vhf)
       band_hopping_label.show ();
     }
   } else {
-    if (band_hopping_label.isVisible ()) statusBar ()->removeWidget (&band_hopping_label);
+    if (!m_config.PWR_and_SWR () && band_hopping_label.isVisible ()) statusBar ()->removeWidget (&band_hopping_label);
   }
 }
 
@@ -11113,6 +11147,68 @@ void MainWindow::handle_transceiver_update (Transceiver::TransceiverState const&
       m_tx_when_ready = false;
     }
   }
+
+  // Display PWR above the Tx audio slider, and SWR in the status bar,
+  // matching upstream WSJT-X. Values come only from the radio interface.
+  if (m_config.PWR_and_SWR ())
+    {
+      if (!band_hopping_label.isVisible ())
+        {
+          statusBar ()->addPermanentWidget (&band_hopping_label);
+          band_hopping_label.setMinimumSize (QSize {80, 18});
+          band_hopping_label.show ();
+        }
+      if ((m_transmitting || s.ptt ()) && s.power () > 0)
+        {
+          ui->label_16->setText (tr ("%1 W").arg (qRound (s.power () / 1000.)));
+          if (qRound (s.power () / 1000.) >= 100)
+            {
+              qreal pointSize = m_config.text_font ().pointSizeF ();
+              ui->label_16->setMinimumWidth (2.8 * pointSize + 16);
+              ui->outAttenuation->setMinimumWidth (2.8 * pointSize + 16);
+            }
+        }
+      else
+        {
+          ui->label_16->setText (tr (" Pwr"));
+        }
+
+      static bool s_alreadyShowingSWRAlert = false;
+      if (s.swr () > 0)
+        {
+          if (s.swr () > 150) band_hopping_label.setStyleSheet ("QLabel{color: #000000; background-color: #ffff00}");
+          if (s.swr () > 200) band_hopping_label.setStyleSheet ("QLabel{color: #ffffff; background-color: #ff0000}");
+          if (s.swr () > 250 && m_config.check_SWR ())
+            {
+              if (!s_alreadyShowingSWRAlert)
+                {
+                  on_stopTxButton_clicked ();
+                  s_alreadyShowingSWRAlert = true;
+                  MessageBox::warning_message (this, tr ("SWR > 2.5 !!!\n\n"
+                                                         "Transmission was stopped\n\n"
+                                                         "Check your antenna"));
+                  s_alreadyShowingSWRAlert = false;
+                }
+            }
+          if (s.swr () < 1000)
+            {
+              band_hopping_label.setText (tr ("SWR: %1").arg (s.swr () / 100., 0, 'f', 2));
+            }
+          else
+            {
+              band_hopping_label.setText (tr ("SWR: %1").arg (s.swr () / 100., 0, 'f', 1));
+            }
+        }
+      else if (!s_alreadyShowingSWRAlert)
+        {
+          if (m_mode != "WSPR")
+            {
+              band_hopping_label.setText (QString {});
+              band_hopping_label.setStyleSheet (QString {});
+            }
+        }
+    }
+
   m_rigState = s;
   auto old_freqNominal = m_freqNominal;
   if (!old_freqNominal)

@@ -578,6 +578,7 @@ private:
   Q_SLOT void on_force_DTR_combo_box_currentIndexChanged (int);
   Q_SLOT void on_force_RTS_combo_box_currentIndexChanged (int);
   Q_SLOT void on_rig_combo_box_currentIndexChanged (int);
+  Q_SLOT void on_PWR_and_SWR_check_box_clicked (bool checked);
   Q_SLOT void on_add_macro_push_button_clicked (bool = false);
   Q_SLOT void on_delete_macro_push_button_clicked (bool = false);
   Q_SLOT void on_PTT_method_button_group_buttonClicked (int);
@@ -799,6 +800,8 @@ private:
   bool bLowSidelobes_;
   bool pwrBandTxMemory_;
   bool pwrBandTuneMemory_;
+  bool PWR_and_SWR_;
+  bool check_SWR_;
   bool highlight_DXcall_;
   bool highlight_DXgrid_;
 
@@ -846,6 +849,7 @@ private:
   bool clearRx_;
   bool freezeBA_;
   bool removeExtra_;
+  bool strikeWorked_;
   int ignoreListReset_;
   QString separatorColor_;
   QString alertCmdLine_;
@@ -977,6 +981,8 @@ QDir Configuration::azel_directory () const {return m_->azel_directory_;}
 QString Configuration::rig_name () const {return m_->rig_params_.rig_name;}
 bool Configuration::pwrBandTxMemory () const {return m_->pwrBandTxMemory_;}
 bool Configuration::pwrBandTuneMemory () const {return m_->pwrBandTuneMemory_;}
+bool Configuration::PWR_and_SWR () const {return m_->PWR_and_SWR_;}
+bool Configuration::check_SWR () const {return m_->check_SWR_;}
 LotWUsers const& Configuration::lotw_users () const {return m_->lotw_users_;}
 DecodeHighlightingModel const& Configuration::decode_highlighting () const {return m_->decode_highlighing_model_;}
 bool Configuration::highlight_by_mode () const {return m_->highlight_by_mode_;}
@@ -1055,6 +1061,7 @@ bool Configuration::copyOnClickBA() const {return m_->copyOnClickBA_;}
 bool Configuration::clearRX() const {return m_->clearRx_;}
 bool Configuration::freezeBA() const {return m_->freezeBA_;}
 bool Configuration::removeExtra() const {return m_->removeExtra_;}
+bool Configuration::strikeWorked() const {return m_->strikeWorked_;}
 int Configuration::ignoreListReset() const {return m_->ignoreListReset_;}
 QString Configuration::separatorColor() const {return m_->separatorColor_;}
 QString Configuration::alertCmdLine() const {return m_->alertCmdLine_;}
@@ -1794,6 +1801,9 @@ void Configuration::impl::initialize_models ()
   ui_->CAT_handshake_button_group->button (rig_params_.handshake)->setChecked (true);
   ui_->checkBoxPwrBandTxMemory->setChecked(pwrBandTxMemory_);
   ui_->checkBoxPwrBandTuneMemory->setChecked(pwrBandTuneMemory_);
+  ui_->PWR_and_SWR_check_box->setChecked (PWR_and_SWR_);
+  ui_->check_SWR_check_box->setChecked (check_SWR_);
+  ui_->check_SWR_check_box->setEnabled (PWR_and_SWR_);
   if (rig_params_.force_dtr)
     {
       ui_->force_DTR_combo_box->setCurrentIndex (rig_params_.dtr_high ? 1 : 2);
@@ -1811,7 +1821,7 @@ void Configuration::impl::initialize_models ()
       ui_->force_RTS_combo_box->setCurrentIndex (0);
     }
   ui_->TX_audio_source_button_group->button (rig_params_.audio_source)->setChecked (true);
-  ui_->CAT_poll_interval_spin_box->setValue (rig_params_.poll_interval);
+  ui_->CAT_poll_interval_spin_box->setValue (rig_params_.poll_interval & 0xffff);
   ui_->opCallEntry->setText (opCall_);
   ui_->udp_server_line_edit->setEnabled(false);
   ui_->udp_server_line_edit->setText (udp_server_name_);
@@ -1898,6 +1908,7 @@ void Configuration::impl::initialize_models ()
   ui_->cb_clearRx->setChecked(clearRx_);
   ui_->cb_freezeBA->setChecked(freezeBA_);
   ui_->cb_removeExtra->setChecked(removeExtra_);
+  ui_->cb_strikeWorked->setChecked(strikeWorked_);
   ui_->sb_ignoreListReset->setValue(ignoreListReset_);
   ui_->le_separatorColor->setText(separatorColor_);
   ui_->le_alertCmdLine->setText(alertCmdLine_);
@@ -2131,6 +2142,8 @@ void Configuration::impl::read_settings ()
   calibration_.slope_ppm = settings_->value ("CalibrationSlopePPM", 0.).toDouble ();
   pwrBandTxMemory_ = settings_->value("pwrBandTxMemory",false).toBool ();
   pwrBandTuneMemory_ = settings_->value("pwrBandTuneMemory",false).toBool ();
+  PWR_and_SWR_ = settings_->value ("PWRandSWR", false).toBool ();
+  check_SWR_ = settings_->value ("CheckSWR", false).toBool ();
   highlight_DXcall_ = settings_->value("highlight_DXcall",false).toBool ();
   highlight_DXgrid_ = settings_->value("highlight_DXgrid",false).toBool ();
   // Reset Rig to None if TCI was selected but no IP address was specified
@@ -2185,6 +2198,7 @@ void Configuration::impl::read_settings ()
   clearRx_ = settings_->value("clearRx", false).toBool();
   freezeBA_ = settings_->value("freezeBA", false).toBool();
   removeExtra_ = settings_->value("removeExtra", false).toBool();
+  strikeWorked_ = settings_->value("strikeWorked", false).toBool();
   decoded_text_psk_highlight_ = settings_->value("DecodedTextHighlightUnderline", true).toBool();
   ignoreListReset_ = settings_->value("ignoreListReset",0).toInt (); 
   separatorColor_ = settings_->value("separatorColor", "#777777").toString();
@@ -2341,6 +2355,8 @@ void Configuration::impl::write_settings ()
   settings_->setValue ("CalibrationSlopePPM", calibration_.slope_ppm);
   settings_->setValue ("pwrBandTxMemory", pwrBandTxMemory_);
   settings_->setValue ("pwrBandTuneMemory", pwrBandTuneMemory_);
+  settings_->setValue ("PWRandSWR", PWR_and_SWR_);
+  settings_->setValue ("CheckSWR", check_SWR_);
   settings_->setValue ("Region", QVariant::fromValue (region_));
   settings_->setValue ("AutoGrid", use_dynamic_grid_);
   settings_->setValue ("highlight_DXcall", highlight_DXcall_);
@@ -2386,6 +2402,7 @@ void Configuration::impl::write_settings ()
   settings_->setValue("clearRx", clearRx_);
   settings_->setValue("freezeBA", freezeBA_);
   settings_->setValue("removeExtra", removeExtra_);
+  settings_->setValue("strikeWorked", strikeWorked_);
   settings_->setValue("ignoreListReset", ignoreListReset_);
   settings_->setValue("separatorColor", separatorColor_);
   settings_->setValue("alertCmdLine", alertCmdLine_);
@@ -2456,11 +2473,24 @@ void Configuration::impl::set_rig_invariants ()
       ui_->test_PTT_push_button->setEnabled (TransceiverFactory::PTT_method_DTR == ptt_method
                                              || TransceiverFactory::PTT_method_RTS == ptt_method);
       ui_->TX_audio_source_group_box->setEnabled (false);
+      ui_->PWR_and_SWR_check_box->setChecked (false);
+      ui_->PWR_and_SWR_check_box->setEnabled (false);
+      ui_->check_SWR_check_box->setChecked (false);
+      ui_->check_SWR_check_box->setEnabled (false);
     }
   else
     {
       ui_->monitor_last_used_check_box->setEnabled (true);
       ui_->CAT_control_group_box->setEnabled (true);
+      if (!ui_->rig_combo_box->currentText ().startsWith ("OmniRig")
+          && !ui_->rig_combo_box->currentText ().startsWith ("DX Lab")
+          && !ui_->rig_combo_box->currentText ().startsWith ("Ham Radio")
+          && !ui_->rig_combo_box->currentText ().startsWith ("Kenwood TS-480")
+          && !ui_->rig_combo_box->currentText ().startsWith ("Kenwood TS-850")
+          && !ui_->rig_combo_box->currentText ().startsWith ("Kenwood TS-870"))
+        {
+          ui_->PWR_and_SWR_check_box->setEnabled (true);
+        }
       ui_->test_CAT_push_button->setEnabled (true);
       ui_->test_PTT_push_button->setEnabled (false);
       ui_->TX_audio_source_group_box->setEnabled (transceiver_factory_.has_CAT_PTT_mic_data (rig) && TransceiverFactory::PTT_method_CAT == ptt_method);
@@ -2671,6 +2701,7 @@ TransceiverFactory::ParameterPack Configuration::impl::gather_rig_data ()
   result.force_rts = ui_->force_RTS_combo_box->isEnabled () && ui_->force_RTS_combo_box->currentIndex () > 0;
   result.rts_high = ui_->force_RTS_combo_box->isEnabled () && 1 == ui_->force_RTS_combo_box->currentIndex ();
   result.poll_interval = ui_->CAT_poll_interval_spin_box->value ();
+  if (ui_->PWR_and_SWR_check_box->isChecked ()) result.poll_interval |= do__pwr;
   if (is_tci_ && ui_->tci_audio_check_box->isChecked ()) result.poll_interval |= tci__audio;
   result.ptt_type = static_cast<TransceiverFactory::PTTMethod> (ui_->PTT_method_button_group->checkedId ());
   result.ptt_port = ui_->PTT_port_combo_box->currentText ();
@@ -2843,6 +2874,8 @@ void Configuration::impl::accept ()
   calibration_.slope_ppm = ui_->calibration_slope_ppm_spin_box->value ();
   pwrBandTxMemory_ = ui_->checkBoxPwrBandTxMemory->isChecked ();
   pwrBandTuneMemory_ = ui_->checkBoxPwrBandTuneMemory->isChecked ();
+  PWR_and_SWR_ = ui_->PWR_and_SWR_check_box->isChecked ();
+  check_SWR_ = ui_->check_SWR_check_box->isChecked ();
   opCall_=ui_->opCallEntry->text();
   OTPinterval_=ui_->sbOTPinterval->value();
   OTPSeed_=ui_->OTPSeed->text();
@@ -2964,6 +2997,7 @@ void Configuration::impl::accept ()
   clearRx_ = ui_->cb_clearRx->isChecked();
   freezeBA_ = ui_->cb_freezeBA->isChecked();
   removeExtra_ = ui_->cb_removeExtra->isChecked();
+  strikeWorked_ = ui_->cb_strikeWorked->isChecked();
   decoded_text_psk_highlight_ = ui_->decoded_text_highlight_style_combo_box->currentIndex() == 0;
   ignoreListReset_ = ui_->sb_ignoreListReset->value();
   separatorColor_ = ui_->le_separatorColor->text();
@@ -3206,6 +3240,27 @@ void Configuration::impl::on_CAT_handshake_button_group_buttonClicked (int /* id
 void Configuration::impl::on_rig_combo_box_currentIndexChanged (int /* index */)
 {
   set_rig_invariants ();
+  if (ui_->rig_combo_box->currentText ().startsWith ("OmniRig")
+      || ui_->rig_combo_box->currentText ().startsWith ("DX Lab")
+      || ui_->rig_combo_box->currentText ().startsWith ("Ham Radio")
+      || ui_->rig_combo_box->currentText ().startsWith ("Kenwood TS-480")
+      || ui_->rig_combo_box->currentText ().startsWith ("Kenwood TS-850")
+      || ui_->rig_combo_box->currentText ().startsWith ("Kenwood TS-870"))
+    {
+      ui_->PWR_and_SWR_check_box->setChecked (false);
+      ui_->PWR_and_SWR_check_box->setEnabled (false);
+      ui_->check_SWR_check_box->setChecked (false);
+      ui_->check_SWR_check_box->setEnabled (false);
+    }
+}
+
+void Configuration::impl::on_PWR_and_SWR_check_box_clicked (bool checked)
+{
+  ui_->check_SWR_check_box->setEnabled (checked);
+  if (!checked)
+    {
+      ui_->check_SWR_check_box->setChecked (false);
+    }
 }
 
 void Configuration::impl::on_CAT_data_bits_button_group_buttonClicked (int /* id */)

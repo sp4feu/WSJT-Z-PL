@@ -58,6 +58,7 @@ private:
   Q_SLOT void handle_timeout ();
 
   int interval_;    // polling interval in milliseconds
+  bool fast_meter_poll_;        // 500 ms polls while reading PWR/SWR
   QTimer * poll_timer_;
 
   // keep a record of the last state signalled so we can elide

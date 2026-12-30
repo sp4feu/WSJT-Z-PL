@@ -52,7 +52,7 @@ void log(QString s);
   Q_SIGNAL void erased ();
 
   Q_SLOT void insertText (QString const& text, QColor bg = QColor {}, QColor fg = QColor {}
-                          , QString const& call1 = QString {}, QString const& call2 = QString {}, QTextCursor::MoveOperation location=QTextCursor::End, bool psk_highlight=false);
+                          , QString const& call1 = QString {}, QString const& call2 = QString {}, QTextCursor::MoveOperation location=QTextCursor::End, bool psk_highlight=false, bool strike_out=false);
   Q_SLOT void erase ();
   Q_SLOT void highlight_callsign (QString const& callsign, QColor const& bg, QColor const& fg, bool last_period_only);
   Q_SLOT void highlight_callsign_line (QString const& callsign, QColor const& bg, QColor const& fg, bool last_period_only, bool psk_highlight);
@@ -67,7 +67,7 @@ private:
 
 
   void flushUpdates();
-  QList<std::tuple<QString, QColor, QColor, QString, QString, QTextCursor::MoveOperation, bool>> m_updateBuffer;
+  QList<std::tuple<QString, QColor, QColor, QString, QString, QTextCursor::MoveOperation, bool, bool>> m_updateBuffer;
 
   void extend_vertical_scrollbar (int min, int max);
 
@@ -78,6 +78,9 @@ private:
                          , QString const& grid, QColor * bg, QColor * fg
                          , LogBook const& logBook, QString const& currentBand
                          , QString const& currentMode, QString extra);
+  bool shouldStrikeWorked (QString call, QString const& message, QString const& grid
+                           , LogBook const& logBook, QString const& currentBand
+                           , QString const& currentMode) const;
   QFont char_font_;
   QAction * erase_action_;
 
