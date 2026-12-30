@@ -254,6 +254,7 @@ public:
   bool freezeBA() const;
   bool removeExtra() const;
   bool strikeWorked() const;
+  bool autoSync() const;
 
   SpecialOperatingActivity special_op_id () const;
 

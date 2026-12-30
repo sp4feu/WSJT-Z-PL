@@ -81,6 +81,7 @@
 #include "messageaveraging.h"
 #include "activeStations.h"
 #include "colorhighlighting.h"
+#include "dtcolor.hpp"
 #include "widegraph.h"
 #include "sleep.h"
 #include "logqso.h"
@@ -3780,35 +3781,40 @@ void MainWindow::setup_status_bar (bool vhf)
     mode_label.setText (m_mode);
   }
   if ("JT9" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #ff6ec7}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #ff6ec7}";
   } else if ("JT4" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #cc99ff}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #cc99ff}";
   } else if ("Echo" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #66ffff}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #66ffff}";
   } else if ("JT65" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #66ff66}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #66ff66}";
   } else if ("Q65" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #99ff33}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #99ff33}";
   } else if ("MSK144" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #ff6666}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #ff6666}";
   } else if ("FT4" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #ff0099}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #ff0099}";
   } else if ("FT2" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #ff3399}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #ff3399}";
   } else if ("FT8" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #ff6699}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #ff6699}";
   } else if ("FST4" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #99ff66}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #99ff66}";
   } else if ("FST4W" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #6699ff}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #6699ff}";
   } else if ("FreqCal" == m_mode) {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #ff9933}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #ff9933}";
   }
+  if (!m_modeLabelStyle.isEmpty ())
+    {
+      mode_label.setStyleSheet (m_modeLabelStyle);
+    }
   last_tx_label.setText (QString {});
   if (m_mode.contains (QRegularExpression {R"(^(Echo))"})) {
     if (band_hopping_label.isVisible ()) statusBar ()->removeWidget (&band_hopping_label);
   } else if (m_mode=="WSPR") {
-    mode_label.setStyleSheet ("QLabel{color: #000000; background-color: #ff66ff}");
+    m_modeLabelStyle = "QLabel{color: #000000; background-color: #ff66ff}";
+    mode_label.setStyleSheet (m_modeLabelStyle);
     if (!band_hopping_label.isVisible ()) {
       statusBar ()->addWidget (&band_hopping_label);
       band_hopping_label.show ();
@@ -3816,6 +3822,130 @@ void MainWindow::setup_status_bar (bool vhf)
   } else {
     if (!m_config.PWR_and_SWR () && band_hopping_label.isVisible ()) statusBar ()->removeWidget (&band_hopping_label);
   }
+  applyDtChrome ();
+}
+
+void MainWindow::noteDecodedDt (float dt)
+{
+  m_periodDts.append (dt);
+}
+
+void MainWindow::finishDtChrome ()
+{
+  float clock_dt = 0.f;
+  if (clockDtFromDecodes (m_periodDts, &clock_dt))
+    {
+      m_dtChrome = clock_dt;
+      m_haveDtChrome = true;
+    }
+  else
+    {
+      // One off-time station is not a local-clock warning.
+      m_haveDtChrome = false;
+      m_dtChrome = 0.f;
+    }
+  applyDtChrome ();
+}
+
+qint64 MainWindow::syncedMsOfDay () const
+{
+  qint64 ms = QDateTime::currentMSecsSinceEpoch () % 86400000;
+  if (m_config.autoSync ())
+    {
+      // Positive offset delays the internal period, matching a late median DT.
+      ms -= m_autoSyncOffsetMs;
+    }
+  ms %= 86400000;
+  if (ms < 0)
+    {
+      ms += 86400000;
+    }
+  return ms;
+}
+
+void MainWindow::setAutoSyncOffsetMs (int offset_ms)
+{
+  if (offset_ms > 7500)
+    {
+      offset_ms = 7500;
+    }
+  if (offset_ms < -7500)
+    {
+      offset_ms = -7500;
+    }
+  m_autoSyncOffsetMs = offset_ms;
+  if (m_detector)
+    {
+      // Detector adds this to the wall clock. A late median DT is corrected by
+      // moving the internal clock backward, so the offset stored for the
+      // detector is the negative of the period delay.
+      m_detector->setTimeOffsetMs (m_config.autoSync () ? -m_autoSyncOffsetMs : 0);
+    }
+}
+
+void MainWindow::applyAutoSync ()
+{
+  if (!m_config.autoSync ())
+    {
+      if (m_autoSyncOffsetMs != 0)
+        {
+          setAutoSyncOffsetMs (0);
+        }
+      return;
+    }
+  if (m_periodDts.size () < 2)
+    {
+      return;
+    }
+
+  float const median = medianDt (m_periodDts);
+  // JTDX applies a correction only when the average DT is outside ±0.19 s.
+  if (std::fabs (median) <= 0.19f)
+    {
+      return;
+    }
+
+  // Positive DT means the decoded signals are late versus the current period.
+  // Delay the internal period by that amount so the next decode moves toward 0.
+  int const delta_ms = int (median * 1000.f + (median >= 0.f ? 0.5f : -0.5f));
+  setAutoSyncOffsetMs (m_autoSyncOffsetMs + delta_ms);
+  statusBar ()->showMessage (tr ("Auto-sync: internal time shifted by %1 s")
+                             .arg (m_autoSyncOffsetMs / 1000.0, 0, 'f', 2), 8000);
+}
+
+void MainWindow::applyDtChrome ()
+{
+  if (!m_haveDtChrome || dtBand (m_dtChrome) == DtBand::Normal)
+    {
+      ui->bandComboBox->setStyleSheet (QString {});
+      if (ui->bandComboBox->lineEdit ())
+        {
+          ui->bandComboBox->lineEdit ()->setStyleSheet (QString {});
+        }
+      if (!m_modeLabelStyle.isEmpty ())
+        {
+          mode_label.setStyleSheet (m_modeLabelStyle);
+        }
+      return;
+    }
+
+  QColor const band_bg = dtChromeBackground (m_dtChrome, QColor {255, 255, 255});
+  QColor const band_fg = dtChromeForeground (m_dtChrome);
+  QString const band_style = QString {
+      "QComboBox, QComboBox QLineEdit { background-color: %1; color: %2; }"
+    }.arg (band_bg.name (), band_fg.name ());
+  ui->bandComboBox->setStyleSheet (band_style);
+
+  QColor mode_base {255, 102, 153};
+  if (m_modeLabelStyle.contains (QLatin1Char {'#'}))
+    {
+      int const hash = m_modeLabelStyle.lastIndexOf (QLatin1Char {'#'});
+      mode_base = QColor {m_modeLabelStyle.mid (hash, 7)};
+    }
+  QColor const mode_bg = dtChromeBackground (m_dtChrome, mode_base);
+  QColor const mode_fg = dtChromeForeground (m_dtChrome);
+  mode_label.setStyleSheet (QString {"QLabel{color: %1; background-color: %2}"}
+                            .arg (mode_fg.name (), mode_bg.name ()));
 }
 
 void MainWindow::update_auto_call_pileup_mode_ui()
@@ -4405,6 +4535,10 @@ void MainWindow::read_wav_file (QString const& fname)
       && (ui->actionUse_multithreaded_FT8_decoder->isChecked() || m_freqNominal > 45000000)) {
     earlyDecodesBestSnr.clear();
   }
+  m_periodDts.clear ();
+  m_haveDtChrome = false;
+  m_dtChrome = 0.f;
+  applyDtChrome ();
   // call diskDat() when done
   int i0=fname.lastIndexOf("_");
   int i1=fname.indexOf(".wav");
@@ -4435,8 +4569,24 @@ void MainWindow::read_wav_file (QString const& fname)
         if(ok) {
           auto bytes_per_frame = file.format ().bytesPerFrame ();
           int nsamples=m_TRperiod * RX_SAMPLE_RATE;
-          qint64 max_bytes = std::min (std::size_t (nsamples),
-              sizeof (dec_data.d2) / sizeof (dec_data.d2[0]))* bytes_per_frame;
+          // Auto-sync delays or advances the disk window the same way the
+          // live detector shifts the T/R period. A positive shift skips the
+          // start of the file so a late decode moves toward DT 0. Read that
+          // many extra samples when the file has them, then keep a full period.
+          int const shift_samples = m_config.autoSync ()
+            ? m_autoSyncOffsetMs * RX_SAMPLE_RATE / 1000
+            : 0;
+          int samples_to_read = nsamples;
+          if (shift_samples > 0)
+            {
+              samples_to_read += shift_samples;
+            }
+          int const buffer_samples = int (sizeof (dec_data.d2) / sizeof (dec_data.d2[0]));
+          if (samples_to_read > buffer_samples)
+            {
+              samples_to_read = buffer_samples;
+            }
+          qint64 max_bytes = qint64 (samples_to_read) * bytes_per_frame;
           auto n = file.read (reinterpret_cast<char *> (dec_data.d2),
                             std::min (max_bytes, file.size ()));
           int frames_read = n / bytes_per_frame;
@@ -4446,6 +4596,31 @@ void MainWindow::read_wav_file (QString const& fname)
             short sample_size = file.format ().sampleSize ();
             wav12_ (dec_data.d2, dec_data.d2, &frames_read, &sample_size);
           }
+          if (shift_samples > 0 && shift_samples < frames_read)
+            {
+              int kept = frames_read - shift_samples;
+              if (kept > nsamples)
+                {
+                  kept = nsamples;
+                }
+              std::memmove (dec_data.d2, dec_data.d2 + shift_samples, kept * sizeof (dec_data.d2[0]));
+              if (kept < nsamples)
+                {
+                  std::memset (dec_data.d2 + kept, 0, (nsamples - kept) * sizeof (dec_data.d2[0]));
+                  kept = nsamples;
+                }
+              frames_read = kept;
+            }
+          else if (shift_samples < 0)
+            {
+              int const pad = std::min (-shift_samples, frames_read);
+              std::memmove (dec_data.d2 + pad, dec_data.d2, (frames_read - pad) * sizeof (dec_data.d2[0]));
+              std::memset (dec_data.d2, 0, pad * sizeof (dec_data.d2[0]));
+            }
+          else if (frames_read > nsamples)
+            {
+              frames_read = nsamples;
+            }
           dec_data.params.kin = frames_read;
           dec_data.params.newdat = 1;
         } else {
@@ -5029,6 +5204,16 @@ void MainWindow::to_jt9(qint32 n, qint32 istart, qint32 idone)
 
 void MainWindow::decodeDone ()
 {
+  finishDtChrome ();
+  // FT8 can finish an early pass before the final decode of the same period.
+  bool const final_decode = m_diskData || m_mode != "FT8"
+    || dec_data.params.nzhsym == 50
+    || dec_data.params.nzhsym == m_hsymStop;
+  if (final_decode)
+    {
+      applyAutoSync ();
+      m_periodDts.clear ();
+    }
   if(m_mode=="Q65") m_wideGraph->drawRed(0,0);
   if ("FST4W" == m_mode)
     {
@@ -6103,6 +6288,7 @@ void MainWindow::readFromStdout()                             //readFromStdout
         }
         m_QSOText = decodedtext.string ().trimmed ();
       }
+      noteDecodedDt (decodedtext.dt ());
       // Z
       if (!isFiltered || !m_config.udpFiltering())
       postDecode (true, decodedtext.string ());
@@ -6599,7 +6785,11 @@ void MainWindow::guiUpdate()
     tx2 += m_TRperiod;
   }
 
-  qint64 ms = QDateTime::currentMSecsSinceEpoch() % 86400000;
+  if (!m_config.autoSync () && m_autoSyncOffsetMs != 0)
+    {
+      setAutoSyncOffsetMs (0);
+    }
+  qint64 ms = syncedMsOfDay ();
   int nsec=ms/1000;
   double tsec=0.001*ms;
   double t2p=fmod(tsec,2*m_TRperiod);
@@ -6622,6 +6812,7 @@ void MainWindow::guiUpdate()
         earlyDecodesBestSnr.clear();
         m_nDecodes = 0;
         ndecodes_label.setText("0");
+        m_periodDts.clear ();
         s_lastReset = s_in_min;
       }
     }

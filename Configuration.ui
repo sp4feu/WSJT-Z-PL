@@ -3794,6 +3794,16 @@ Right click for insert and delete options.</string>
              </property>
             </widget>
            </item>
+           <item row="8" column="0" colspan="3">
+            <widget class="QCheckBox" name="cb_autoSync">
+             <property name="toolTip">
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Shift WSJT-Z internal time toward the stations decoded in Band Activity. The computer system clock is not changed. Leave this off to keep the internal time on the system clock.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             </property>
+             <property name="text">
+              <string>Auto-sync</string>
+             </property>
+            </widget>
+           </item>
            <item row="4" column="0" colspan="3">
             <widget class="QCheckBox" name="cb_strikeWorked">
              <property name="toolTip">

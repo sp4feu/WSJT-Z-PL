@@ -6009,6 +6009,10 @@ Nadawanie zostało zatrzymane
 
 Sprawdź antenę</translation>
     </message>
+    <message>
+        <source>Auto-sync: internal time shifted by %1 s</source>
+        <translation>Auto-synchronizacja: czas wewnętrzny przesunięty o %1 s</translation>
+    </message>
 </context>
 <context>
     <name>MessageAveraging</name>
@@ -9509,6 +9513,14 @@ Kliknij prawym, aby wstawić lub usunąć.</translation>
         <location line="+3"/>
         <source>Strike through worked stations</source>
         <translation>Przekreślaj stacje już zrobione</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Shift WSJT-Z internal time toward the stations decoded in Band Activity. The computer system clock is not changed. Leave this off to keep the internal time on the system clock.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Przesuń wewnętrzny czas WSJT-Z w stronę stacji zdekodowanych w aktywności pasma. Zegar systemowy komputera nie jest zmieniany. Pozostaw wyłączone, aby czas wewnętrzny był zgodny z zegarem systemowym.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Auto-sync</source>
+        <translation>Auto-synchronizacja</translation>
     </message>
     <message>
         <location line="+7"/>

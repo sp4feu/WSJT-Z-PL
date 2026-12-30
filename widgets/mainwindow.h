@@ -620,6 +620,11 @@ private:
   double  m_fAudioShift;
 
   float   m_DTtol;
+  float   m_dtChrome {0.f};
+  bool    m_haveDtChrome {false};
+  QVector<float> m_periodDts;
+  QString m_modeLabelStyle;
+  int     m_autoSyncOffsetMs {0};
   float   m_t0;
   float   m_t1;
   float   m_t0Pick;
@@ -1116,6 +1121,12 @@ private:
   void add_child_to_event_filter (QObject *);
   void remove_child_from_event_filter (QObject *);
   void setup_status_bar (bool vhf);
+  void noteDecodedDt (float dt);
+  void finishDtChrome ();
+  void applyDtChrome ();
+  void applyAutoSync ();
+  void setAutoSyncOffsetMs (int offset_ms);
+  qint64 syncedMsOfDay () const;
   void tx_watchdog (bool triggered);
   qint64  nWidgets(QString t);
   void displayWidgets(qint64 n);

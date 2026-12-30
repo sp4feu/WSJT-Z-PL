@@ -2,6 +2,7 @@
 #define DETECTOR_HPP__
 #include "Audio/AudioDevice.hpp"
 #include <QScopedArrayPointer>
+#include <atomic>
 
 //
 // output device that distributes data in predefined chunks via a signal
@@ -26,6 +27,9 @@ public:
             QObject * parent = 0);
 
   void setTRPeriod(double p) {m_period=p;}
+  // Milliseconds added to the wall clock when placing samples in a T/R period.
+  // Zero leaves the detector on the system clock.
+  void setTimeOffsetMs (int offset_ms) { m_timeOffsetMs.store (offset_ms); }
   bool reset () override;
 
   Q_SIGNAL void framesWritten (qint64) const;
@@ -53,6 +57,7 @@ private:
   // data (a signals worth) at
   // the input sample rate
   unsigned m_bufferPos;
+  std::atomic<int> m_timeOffsetMs {0};
 };
 
 #endif

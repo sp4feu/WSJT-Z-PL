@@ -23,6 +23,7 @@
 #include "Logger.hpp"
 
 #include "qt_helpers.hpp"
+#include "dtcolor.hpp"
 #include "moc_displaytext.cpp"
 
 // Regexes compiled once and reused across every decoded-line render. Constructing
@@ -280,6 +281,9 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
           strike_cursor.mergeCharFormat (strike_format);
         }
     }
+
+  // Color the DT field after strike-out so the worked-station mark stays intact.
+  colorDtField (cursor.block (), text);
 
   // position so viewport scrolled to left
   cursor.movePosition (QTextCursor::StartOfLine);
@@ -615,6 +619,81 @@ QString DisplayText::leftJustifyAppendage (QString message, QString const& appen
   return message;
 }
 
+void DisplayText::colorDtField (QTextBlock const& block, QString const& line)
+{
+  if (!block.isValid () || line.size () < 12)
+    {
+      return;
+    }
+
+  // Decode lines start with UTC (hhmm or hhmmss). Transmit and spacer lines do not
+  // carry a DT field in the same columns.
+  int digits = 0;
+  while (digits < line.size () && line.at (digits).isDigit ())
+    {
+      ++digits;
+    }
+  if (digits != 4 && digits != 6)
+    {
+      return;
+    }
+
+  int const dt_start = digits + 4; // UTC field plus the 4-character SNR field
+  int const dt_width = 5;
+  if (dt_start + dt_width > line.size ())
+    {
+      return;
+    }
+
+  QString const field = line.mid (dt_start, dt_width);
+  if (!field.contains (QLatin1Char {'.'}))
+    {
+      return;
+    }
+  bool ok = false;
+  float const dt = field.trimmed ().toFloat (&ok);
+  if (!ok)
+    {
+      return;
+    }
+
+  QColor const foreground = dtFieldForeground (dt);
+  QColor const background = dtFieldBackground (dt);
+  if (!foreground.isValid () && !background.isValid ())
+    {
+      return;
+    }
+
+  int first = dt_start;
+  int last = dt_start + dt_width;
+  while (first < last && line.at (first).isSpace ())
+    {
+      ++first;
+    }
+  while (last > first && line.at (last - 1).isSpace ())
+    {
+      --last;
+    }
+  if (first >= last)
+    {
+      return;
+    }
+
+  QTextCursor cursor {document ()};
+  cursor.setPosition (block.position () + first);
+  cursor.setPosition (block.position () + last, QTextCursor::KeepAnchor);
+  QTextCharFormat format;
+  if (foreground.isValid ())
+    {
+      format.setForeground (foreground);
+    }
+  if (background.isValid ())
+    {
+      format.setBackground (background);
+    }
+  cursor.mergeCharFormat (format);
+}
+
 void DisplayText::displayDecodedText(DecodedText const& decodedText, QString const& myCall,
                                      QString const& mode,
                                      bool displayDXCCEntity, LogBook const& logBook,
@@ -881,6 +960,8 @@ void DisplayText::highlight_callsign_line (QString const& callsign, QColor const
               fragment_cursor.setPosition (fragment.position () + fragment.length (), QTextCursor::KeepAnchor);
               fragment_cursor.mergeCharFormat (format);
             }
+          // Line highlighting rewrites foreground colors; restore the DT tint.
+          colorDtField (block, block.text ());
         }
     }
 }
