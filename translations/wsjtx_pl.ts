@@ -5977,6 +5977,34 @@ Serwer UDP %2:%3</translation>
         <source>&lt;a href=&quot;toggle_ba_view&quot; style=&quot;text-decoration:none; color:inherit;&quot;&gt;%1&lt;/a&gt;</source>
         <translation>&lt;a href=&quot;toggle_ba_view&quot; style=&quot;text-decoration:none; color:inherit;&quot;&gt;%1&lt;/a&gt;</translation>
     </message>
+    <message>
+        <location filename="../widgets/mainwindow.ui" line="+0"/>
+        <source>Transmit power reported by the radio. The Pwr slider sets Tx audio level.</source>
+        <translation>Moc nadawania zgłoszona przez radio. Suwak Pwr ustawia poziom audio TX.</translation>
+    </message>
+    <message>
+        <location filename="../widgets/mainwindow.cpp" line="+0"/>
+        <source>%1 W</source>
+        <translation>%1 W</translation>
+    </message>
+    <message>
+        <location filename="../widgets/mainwindow.cpp" line="+0"/>
+        <source>SWR: %1</source>
+        <translation>SWR: %1</translation>
+    </message>
+    <message>
+        <location filename="../widgets/mainwindow.cpp" line="+0"/>
+        <source>SWR &gt; 2.5 !!!
+
+Transmission was stopped
+
+Check your antenna</source>
+        <translation>SWR &gt; 2,5 !!!
+
+Nadawanie zostało zatrzymane
+
+Sprawdź antenę</translation>
+    </message>
 </context>
 <context>
     <name>MessageAveraging</name>
@@ -9626,6 +9654,31 @@ Kliknij prawym, aby wstawić lub usunąć.</translation>
         <location line="+14"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Discard (Cancel) or apply (OK) configuration changes including&lt;/p&gt;&lt;p&gt;resetting the radio interface and applying any soundcard changes&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Odrzuć (Anuluj) albo zastosuj (OK) zmiany konfiguracji, w tym&lt;/p&gt;&lt;p&gt;ponowne ustawienie interfejsu radia i zastosowanie zmian karty dźwiękowej&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>Rig Data</source>
+        <translation>Dane radia</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Read and display transmit PWR and SWR of your rig.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Odczytuj i pokazuj moc nadawania (PWR) oraz SWR radiostacji.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>Read and display PWR and SWR</source>
+        <translation>Odczytuj i pokazuj PWR i SWR</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Stop transmitting immediately when SWR exceeds 2.5.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Natychmiast przerwij nadawanie, gdy SWR przekroczy 2,5.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location filename="../Configuration.ui" line="+0"/>
+        <source>Halt Tx when SWR &gt; 2.5</source>
+        <translation>Zatrzymaj TX przy SWR &gt; 2,5</translation>
     </message>
 </context>
 <context>

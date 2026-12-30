@@ -180,6 +180,10 @@ public:
     , tickle_hamlib_ {false}
     , get_vfo_works_ {true}
     , set_vfo_works_ {true}
+    , read_pwr_swr_ {false}
+    , do_pwr_ {false}
+    , do_pwr2_ {false}
+    , do_swr_ {false}
   {
   }
 
@@ -199,6 +203,10 @@ public:
     , tickle_hamlib_ {false}
     , get_vfo_works_ {true}
     , set_vfo_works_ {true}
+    , read_pwr_swr_ {!is_dummy_ && (params.poll_interval & do__pwr) == do__pwr}
+    , do_pwr_ {read_pwr_swr_}
+    , do_pwr2_ {read_pwr_swr_}
+    , do_swr_ {read_pwr_swr_}
   {
   }
 
@@ -240,6 +248,10 @@ public:
                                 // establish the Tx VFO
   bool get_vfo_works_;          // Net rigctl promises what it can't deliver
   bool set_vfo_works_;          // More rigctl promises which it can't deliver
+  bool read_pwr_swr_;           // user asked to read PWR and SWR
+  bool do_pwr_;                 // rig reports RFPOWER_METER_WATTS
+  bool do_pwr2_;                // rig reports RFPOWER setting
+  bool do_swr_;                 // rig reports SWR
 
   static int debug_callback (enum rig_debug_level_e level, rig_ptr_t arg, char const * format, va_list ap);
 };
@@ -700,6 +712,15 @@ int HamlibTransceiver::do_start ()
   m_->tickle_hamlib_ = false;
   m_->get_vfo_works_ = true;
   m_->set_vfo_works_ = true;
+  m_->do_pwr_ = m_->read_pwr_swr_ && !m_->is_dummy_
+    && rig_get_function_ptr (m_->model_, RIG_FUNCTION_GET_LEVEL)
+    && (rig_get_caps_int (m_->model_, RIG_CAPS_HAS_GET_LEVEL) & RIG_LEVEL_RFPOWER_METER_WATTS) == RIG_LEVEL_RFPOWER_METER_WATTS;
+  m_->do_pwr2_ = m_->read_pwr_swr_ && !m_->is_dummy_
+    && rig_get_function_ptr (m_->model_, RIG_FUNCTION_GET_LEVEL)
+    && (rig_get_caps_int (m_->model_, RIG_CAPS_HAS_GET_LEVEL) & RIG_LEVEL_RFPOWER) == RIG_LEVEL_RFPOWER;
+  m_->do_swr_ = m_->read_pwr_swr_ && !m_->is_dummy_
+    && rig_get_function_ptr (m_->model_, RIG_FUNCTION_GET_LEVEL)
+    && (rig_get_caps_int (m_->model_, RIG_CAPS_HAS_GET_LEVEL) & RIG_LEVEL_SWR) == RIG_LEVEL_SWR;
 
   // the Net rigctl back end promises all functions work but we must
   // test get_vfo as it determines our strategy for Icom rigs
@@ -1162,8 +1183,8 @@ void HamlibTransceiver::do_mode (MODE mode)
 
 void HamlibTransceiver::do_poll ()
 {
-  freq_t f;
-  rmode_t m;
+  freq_t f {0};
+  rmode_t m {RIG_MODE_NONE};
   pbwidth_t w;
   split_t s;
 
@@ -1271,6 +1292,81 @@ void HamlibTransceiver::do_poll ()
           CAT_TRACE ("rig_get_ptt PTT=" << p);
           update_PTT (!(RIG_PTT_OFF == p));
         }
+    }
+
+  if (state ().ptt ())
+    {
+      // Read transmit power and SWR only while the radio is keyed, and
+      // only when Hamlib reports that this rig can supply those levels.
+      value_t strength;
+      int rc;
+      if (m_->do_swr_)
+        {
+          rc = rig_get_level (m_->rig_.data (), RIG_VFO_CURR, RIG_LEVEL_SWR, &strength);
+          if (RIG_OK == rc)
+            {
+              if (strength.f >= 1.000)
+                {
+                  update_swr (strength.f * 100);
+                }
+              else
+                {
+                  update_swr (0);
+                }
+            }
+          else
+            {
+              CAT_TRACE ("rig_get_level RIG_LEVEL_SWR failed with rc:" << rc << "ignoring");
+              update_swr (0);
+            }
+        }
+      else
+        {
+          update_swr (0);
+        }
+
+      if (m_->do_pwr_)
+        {
+          rc = rig_get_level (m_->rig_.data (), RIG_VFO_CURR, RIG_LEVEL_RFPOWER_METER_WATTS, &strength);
+          if (RIG_OK == rc)
+            {
+              update_power (strength.f * 1000);
+            }
+          else
+            {
+              CAT_TRACE ("rig_get_level RFPOWER_METER_WATTS failed with rc:" << rc << "ignoring");
+              update_power (0);
+            }
+        }
+      else if (m_->do_pwr2_)
+        {
+          rc = rig_get_level (m_->rig_.data (), RIG_VFO_CURR, RIG_LEVEL_RFPOWER, &strength);
+          if (RIG_OK == rc)
+            {
+              unsigned int mwpower {0};
+              rc = rig_power2mW (m_->rig_.data (), &mwpower, strength.f, f, m);
+              if (RIG_OK != rc)
+                {
+                  CAT_TRACE ("rig_power2mW failed with rc:" << rc << "ignoring");
+                  mwpower = 0;
+                }
+              update_power (mwpower);
+            }
+          else
+            {
+              CAT_TRACE ("rig_get_level RFPOWER failed with rc:" << rc << "ignoring");
+              update_power (0);
+            }
+        }
+      else
+        {
+          update_power (0);
+        }
+    }
+  else
+    {
+      update_power (0);
+      update_swr (0);
     }
 }
 
