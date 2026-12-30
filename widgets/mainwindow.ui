@@ -4716,6 +4716,9 @@ list. The list can be maintained in Settings (F2).</string>
           </property>
           <item>
            <widget class="QLabel" name="label_16">
+            <property name="toolTip">
+             <string>Transmit power reported by the radio. The Pwr slider sets Tx audio level.</string>
+            </property>
             <property name="text">
              <string> Pwr</string>
             </property>
