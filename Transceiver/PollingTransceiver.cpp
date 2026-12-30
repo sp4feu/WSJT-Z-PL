@@ -6,6 +6,7 @@
 #include <QString>
 #include <QTimer>
 
+#include "TransceiverFactory.hpp"
 #include "moc_PollingTransceiver.cpp"
 
 namespace
@@ -15,7 +16,9 @@ namespace
 
 PollingTransceiver::PollingTransceiver (logger_type * logger, int poll_interval, QObject * parent)
   : TransceiverBase {logger, parent}
-  , interval_ {poll_interval * 1000}
+  // poll_interval also carries option flags in the high bits
+  , interval_ {(poll_interval & 0xffff) * 1000}
+  , fast_meter_poll_ {(poll_interval & do__pwr) == do__pwr}
   , poll_timer_ {nullptr}
   , retries_ {0}
 {
@@ -52,6 +55,10 @@ void PollingTransceiver::stop_timer ()
 
 void PollingTransceiver::do_post_start ()
 {
+  if (fast_meter_poll_)
+    {
+      interval_ = 500;          // needed for displaying PWR and SWR
+    }
   start_timer ();
   if (!next_state_.online ())
     {
