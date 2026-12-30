@@ -846,6 +846,7 @@ private:
   bool clearRx_;
   bool freezeBA_;
   bool removeExtra_;
+  bool strikeWorked_;
   int ignoreListReset_;
   QString separatorColor_;
   QString alertCmdLine_;
@@ -1055,6 +1056,7 @@ bool Configuration::copyOnClickBA() const {return m_->copyOnClickBA_;}
 bool Configuration::clearRX() const {return m_->clearRx_;}
 bool Configuration::freezeBA() const {return m_->freezeBA_;}
 bool Configuration::removeExtra() const {return m_->removeExtra_;}
+bool Configuration::strikeWorked() const {return m_->strikeWorked_;}
 int Configuration::ignoreListReset() const {return m_->ignoreListReset_;}
 QString Configuration::separatorColor() const {return m_->separatorColor_;}
 QString Configuration::alertCmdLine() const {return m_->alertCmdLine_;}
@@ -1898,6 +1900,7 @@ void Configuration::impl::initialize_models ()
   ui_->cb_clearRx->setChecked(clearRx_);
   ui_->cb_freezeBA->setChecked(freezeBA_);
   ui_->cb_removeExtra->setChecked(removeExtra_);
+  ui_->cb_strikeWorked->setChecked(strikeWorked_);
   ui_->sb_ignoreListReset->setValue(ignoreListReset_);
   ui_->le_separatorColor->setText(separatorColor_);
   ui_->le_alertCmdLine->setText(alertCmdLine_);
@@ -2185,6 +2188,7 @@ void Configuration::impl::read_settings ()
   clearRx_ = settings_->value("clearRx", false).toBool();
   freezeBA_ = settings_->value("freezeBA", false).toBool();
   removeExtra_ = settings_->value("removeExtra", false).toBool();
+  strikeWorked_ = settings_->value("strikeWorked", false).toBool();
   decoded_text_psk_highlight_ = settings_->value("DecodedTextHighlightUnderline", true).toBool();
   ignoreListReset_ = settings_->value("ignoreListReset",0).toInt (); 
   separatorColor_ = settings_->value("separatorColor", "#777777").toString();
@@ -2386,6 +2390,7 @@ void Configuration::impl::write_settings ()
   settings_->setValue("clearRx", clearRx_);
   settings_->setValue("freezeBA", freezeBA_);
   settings_->setValue("removeExtra", removeExtra_);
+  settings_->setValue("strikeWorked", strikeWorked_);
   settings_->setValue("ignoreListReset", ignoreListReset_);
   settings_->setValue("separatorColor", separatorColor_);
   settings_->setValue("alertCmdLine", alertCmdLine_);
@@ -2964,6 +2969,7 @@ void Configuration::impl::accept ()
   clearRx_ = ui_->cb_clearRx->isChecked();
   freezeBA_ = ui_->cb_freezeBA->isChecked();
   removeExtra_ = ui_->cb_removeExtra->isChecked();
+  strikeWorked_ = ui_->cb_strikeWorked->isChecked();
   decoded_text_psk_highlight_ = ui_->decoded_text_highlight_style_combo_box->currentIndex() == 0;
   ignoreListReset_ = ui_->sb_ignoreListReset->value();
   separatorColor_ = ui_->le_separatorColor->text();
