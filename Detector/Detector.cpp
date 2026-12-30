@@ -57,7 +57,11 @@ void Detector::clear ()
 qint64 Detector::writeData (char const * data, qint64 maxSize)
 {
   static unsigned mstr0=999999;
-  qint64 ms0 = QDateTime::currentMSecsSinceEpoch() % 86400000;
+  qint64 ms0 = (QDateTime::currentMSecsSinceEpoch () + m_timeOffsetMs.load ()) % 86400000;
+  if (ms0 < 0)
+    {
+      ms0 += 86400000;
+    }
   unsigned mstr = ms0 % int(1000.0*m_period); // ms into the nominal Tx start time
   if(mstr < mstr0) {              //When mstr has wrapped around to 0, restart the buffer
     dec_data.params.kin = 0;

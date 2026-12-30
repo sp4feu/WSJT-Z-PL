@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QPair>
 #include <QString>
+#include <QTextBlock>
 
 class QAction;
 class Configuration;
@@ -81,6 +82,7 @@ private:
   bool shouldStrikeWorked (QString call, QString const& message, QString const& grid
                            , LogBook const& logBook, QString const& currentBand
                            , QString const& currentMode) const;
+  void colorDtField (QTextBlock const& block, QString const& line);
   QFont char_font_;
   QAction * erase_action_;
 
