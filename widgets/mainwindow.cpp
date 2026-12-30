@@ -3919,7 +3919,7 @@ void MainWindow::subProcessError (QProcess * process, QProcess::ProcessError)
 void MainWindow::closeEvent(QCloseEvent * e)
 {
   m_valid = false;              // suppresses subprocess errors
-  m_config.transceiver_offline ();
+  m_config.transceiver_shutdown ();
   writeSettings ();
   if(m_astroWidget) m_astroWidget.reset ();
   m_guiTimer.stop ();

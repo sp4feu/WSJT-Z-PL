@@ -27,6 +27,7 @@ private:
   void load_user_settings ();
   int do_start () override;
   void do_stop () override;
+  void power_down () noexcept override;
   void do_frequency (Frequency, MODE, bool no_ignore) override;
   void do_tx_frequency (Frequency, MODE, bool no_ignore) override;
   void do_mode (MODE) override;

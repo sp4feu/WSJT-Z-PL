@@ -306,6 +306,10 @@ public:
   // Close down connection to rig.
   void transceiver_offline ();
 
+  // Power the rig off when requested, then close the CAT connection.
+  // Used when the program closes.
+  void transceiver_shutdown ();
+
   void set_CTY_DAT_version(QString const& version);
   void rescan_logbook();
 
