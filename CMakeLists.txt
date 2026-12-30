@@ -1434,6 +1434,7 @@ set (LANGUAGES
   it				# Italian
   ja				# Japanese
   #no				# Norwegian
+  pl				# Polish
   #pt				# Portuguese
   ru				# Russian
   #sv				# Swedish

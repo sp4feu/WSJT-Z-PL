@@ -615,7 +615,7 @@ void QSYMessageCreator::setupfmSpinBox(QString band) {
   if ((band =="A" || band == "B" || band == "C" || band == "D" || band == "E") && (configuration_->region () > 0)) {
     ui->label_2_FM->setHidden(false);
     ui->fmSpinBox->setHidden(false);
-    ui->label_2_FM->setText("Region " + QString::number(configuration_->region()) + " MHz");
+    ui->label_2_FM->setText(tr("Region %1 MHz").arg(configuration_->region()));
     if (configuration_->region ()==2) {
       if(band=="A") {
         ui->fmSpinBox->setRange(50,53);
@@ -772,7 +772,7 @@ void QSYMessageCreator::setup()
     QMessageBox *regionWarning = new QMessageBox(this);
     regionWarning->setModal(false);
     regionWarning->setIcon(QMessageBox::Warning);
-    regionWarning->setText("You need to enter your IARU Region\nin Settings or FM frequencies\nwill not be shown!");
+    regionWarning->setText(tr("You need to enter your IARU Region\nin Settings or FM frequencies\nwill not be shown!"));
     regionWarning->setWindowFlags(regionWarning->windowFlags() | Qt::WindowStaysOnTopHint);
     regionWarning->show();
   } else if (configuration_->region() == 2) {
@@ -1166,7 +1166,7 @@ void QSYMessageCreator::setMode(QString band, QChar mode, int region)
       if ((band =="A" || band == "B" || band == "C" || band == "D" || band == "E") && (configuration_->region () > 0)) {
         ui->label_2_FM->setHidden(false);
         ui->fmSpinBox->setHidden(false);
-        ui->label_2_FM->setText("Region " + QString::number(configuration_->region()) + " MHz");
+        ui->label_2_FM->setText(tr("Region %1 MHz").arg(configuration_->region()));
         if (region==2) {
           if(band=="A") {
             ui->fmSpinBox->setRange(50,53);
@@ -1381,7 +1381,7 @@ QChar QSYMessageCreator::getMode(QString band,int region)
           ui->fmSpinBox->setHidden(true);
           mode = '0';
         } else {
-          ui->label_2_FM->setText("Region " + QString::number(configuration_->region()) + " MHz");
+          ui->label_2_FM->setText(tr("Region %1 MHz").arg(configuration_->region()));
           ui->label_2_FM->setHidden(false);
           ui->fmSpinBox->setHidden(false);
           if((ui->fmSpinBox->text().toInt() < getBandEdge(band)) || ((band=="A" ) && (initVHFMode.isLetter()))) {

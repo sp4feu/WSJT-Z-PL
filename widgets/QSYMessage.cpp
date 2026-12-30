@@ -16,7 +16,7 @@ QSYMessage::QSYMessage(const QString& message,const QString& theCall, QSettings 
 {
   ui->setupUi(this);
   read_settings();
-  setWindowTitle ("Message" + QDateTime::currentDateTimeUtc().toString(" [hh:mm:ss]"));
+  setWindowTitle (tr ("Message") + QDateTime::currentDateTimeUtc().toString(" [hh:mm:ss]"));
   ui->label->setStyleSheet("font: bold; font-size: 30pt");
   getBandModeFreq();
 }
@@ -71,7 +71,7 @@ void QSYMessage::getBandModeFreq()
     QStringList bhList = receivedMessage.split(" ",QString::SkipEmptyParts);
 #endif
     if (bhList.size() >= 3) {
-      ui->label->setText(bhList[1] + " replied " +bhList[2].mid(0,2));
+      ui->label->setText(tr("%1 replied %2").arg(bhList[1], bhList[2].mid(0,2)));
     } else {
       ui->label->setText(receivedMessage);
     }
@@ -83,36 +83,36 @@ void QSYMessage::getBandModeFreq()
       QString text1 = "";
       QString msgNum =receivedMessage.mid(2,3);
       if(msgNum == "001") {
-          text1 = "You are in the log";
+          text1 = tr("You are in the log");
       } else if(msgNum =="002") {
-          text1 = "Please call me by phone";
+          text1 = tr("Please call me by phone");
       } else if(msgNum =="003") {
-          text1 = "Check your email";
+          text1 = tr("Check your email");
       } else if(msgNum =="004") {
-          text1 = "You are not in Contest Mode";
+          text1 = tr("You are not in Contest Mode");
       } else if(msgNum =="005") {
-          text1 = "Please check your PC Clock";
+          text1 = tr("Please check your PC Clock");
       } else if(msgNum =="006") {
-          text1 = "You are transmitting in the wrong time slot";
+          text1 = tr("You are transmitting in the wrong time slot");
       } else if(msgNum =="007") {
-          text1 = "Please transmit above 1000 Hz";
+          text1 = tr("Please transmit above 1000 Hz");
       } else if(msgNum =="008") {
-          text1 = "Your transmitter is overmodulated";
+          text1 = tr("Your transmitter is overmodulated");
       } else if(msgNum =="009") {
-          text1 = "Your audio is distorted";
+          text1 = tr("Your audio is distorted");
       } else if(msgNum =="010") {
-          text1 = "You are transmitting on top of a rare DX station";
+          text1 = tr("You are transmitting on top of a rare DX station");
       } else if(msgNum =="011") {
-          text1 = "Please check HB9Q Logger";
+          text1 = tr("Please check HB9Q Logger");
       } else if(msgNum =="012") {
-          text1 = "Please check Ping Jockey";
+          text1 = tr("Please check Ping Jockey");
       } else if(msgNum =="013") {
-          text1 = "Please check ON4KST";
+          text1 = tr("Please check ON4KST");
       } else if(msgNum =="014") {
-          text1 = "Please QSL via LoTW";
+          text1 = tr("Please QSL via LoTW");
       }
       ui->noButton->setHidden(true);
-      ui->yesButton->setText("OK");
+      ui->yesButton->setText(tr("OK"));
       ui->label->setText(text1);
   }
   else if(receivedMessage.size() >= 5 && (receivedMessage.at(0).isLetter() || receivedMessage.at(0) == '9' || receivedMessage.at(0) == '4' || receivedMessage.at(0) == '7'))
@@ -368,6 +368,6 @@ void QSYMessage::getBandModeFreq()
     else {
       mode = "";
     }
-    ui->label->setText("QSY to\n" + freq + " MHz\n" + "mode " + mode);
+    ui->label->setText(tr("QSY to\n%1 MHz\nmode %2").arg(freq, mode));
   }
 }

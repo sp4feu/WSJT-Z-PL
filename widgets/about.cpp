@@ -13,10 +13,10 @@ CAboutDlg::CAboutDlg(QWidget *parent) :
 {
   ui->setupUi(this);
 
-  ui->labelTxt->setText ("<h2>" + QString {"WSJT-X v"
-                                             + QCoreApplication::applicationVersion ()
-                                             + " " + revision ()}.simplified () + "</h2>"
-    "<h3> In memory of G4WJS, Bill Somerville (1956-2021),<br />"
+  ui->labelTxt->setText ("<h2>" + tr ("WSJT-X v%1 %2")
+                                             .arg (QCoreApplication::applicationVersion ())
+                                             .arg (revision ()).simplified () + "</h2>"
+    + tr ("<h3> In memory of G4WJS, Bill Somerville (1956-2021),<br />"
     "who gave so much of himself to the WSJT project. </h3>"
 
     "WSJT-X implements a number of digital modes designed for <br />"
@@ -30,8 +30,8 @@ CAboutDlg::CAboutDlg(QWidget *parent) :
     " PY2SDR, VE1SKY, VK3ACF, VK4BDJ, VK7MO, W3DJS, W3SZ, W4TI,<br />"
     " W4TV, and W9MDB.<br /><br />"
     "WSJT-X is licensed under the terms of Version 3 <br />"
-    "of the GNU General Public License (GPL) <br /><br />"
-    "<a href=" TO_STRING__ (PROJECT_HOMEPAGE) ">"
+    "of the GNU General Public License (GPL) <br /><br />")
+    + "<a href=" TO_STRING__ (PROJECT_HOMEPAGE) ">"
     "<img src=\":/icon_128x128.png\" /></a>"
     "<a href=\"https://www.gnu.org/licenses/gpl-3.0.txt\">"
     "<img src=\":/gpl-v3-logo.svg\" height=\"80\" /><br />"

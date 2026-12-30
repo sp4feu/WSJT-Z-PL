@@ -26,7 +26,7 @@ ActiveStations::ActiveStations(QSettings * settings, QFont const& font, QWidget 
   ui->RecentStationsPlainTextEdit->setReadOnly (true);
   changeFont (font);
   read_settings ();
-  ui->header_label2->setText("  N   Call    Grid   Az  S/N  Freq Tx Age Pts");
+  ui->header_label2->setText(tr("  N   Call    Grid   Az  S/N  Freq Tx Age Pts"));
   connect(ui->cbReadyOnly, SIGNAL(toggled(bool)), this, SLOT(on_cbReadyOnly_toggled(bool)));
   connect(ui->cbWantedOnly, SIGNAL(toggled(bool)), this, SLOT(on_cbWantedOnly_toggled(bool)));
   connect(ui->RecentStationsPlainTextEdit, SIGNAL(cursorPositionChanged()), this, SLOT(on_textEdit_clicked()));
@@ -99,21 +99,21 @@ void ActiveStations::write_settings ()
 void ActiveStations::setupUi(QString mode) {
   if(mode!=m_mode) {
     m_mode=mode;
-    ui->cbReadyOnly->setText(" Ready only");
+    ui->cbReadyOnly->setText(tr(" Ready only"));
     if(m_mode=="Q65") {
-      ui->header_label2->setText("  N    Frx   Fsked  S/N  Q65  Call     Grid  Tx  Age");
-      ui->label->setText("QSOs:");
-      ui->cbReadyOnly->setText("* CQ only");
+      ui->header_label2->setText(tr("  N    Frx   Fsked  S/N  Q65  Call     Grid  Tx  Age"));
+      ui->label->setText(tr("QSOs:"));
+      ui->cbReadyOnly->setText(tr("* CQ only"));
     } else if(m_mode=="Q65-pileup") {
-      ui->header_label2->setText("  N   Freq  Call    Grid   El   Age(h)");
+      ui->header_label2->setText(tr("  N   Freq  Call    Grid   El   Age(h)"));
       ui->cbWantedOnly->setText(QCoreApplication::translate("ActiveStations", "Wanted only", nullptr));
     } else if(m_mode=="Fox Mode" || m_mode=="SuperFox Mode" ) {
-      ui->header_label2->setText("  UTC   dB   DT Freq    " + tr("Message"));
+      ui->header_label2->setText(tr("  UTC   dB   DT Freq    ") + tr("Message"));
       ui->cbWantedOnly->setText(QCoreApplication::translate("ActiveStations", "My call only", nullptr));
       this->setClickOK(true);
     } else {
-      ui->header_label2->setText("  N   Call    Grid   Az  S/N  Freq Tx Age Pts");
-      ui->label->setText("Rate:");
+      ui->header_label2->setText(tr("  N   Call    Grid   Az  S/N  Freq Tx Age Pts"));
+      ui->label->setText(tr("Rate:"));
       ui->cbWantedOnly->setText(QCoreApplication::translate("ActiveStations", "Wanted only", nullptr));
     }
     bool b=(m_mode.left(3)=="Q65");

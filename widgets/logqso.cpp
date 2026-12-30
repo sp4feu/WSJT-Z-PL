@@ -57,7 +57,7 @@ LogQSO::LogQSO(QString const& programTitle, QSettings * settings
   , m_log {log}
 {
   ui->setupUi(this);
-  setWindowTitle(programTitle + " - Log QSO");
+  setWindowTitle(programTitle + " - " + tr ("Log QSO"));
   for (auto const& prop_mode : prop_modes)
     {
       ui->comboBoxPropMode->addItem (prop_mode.name_, prop_mode.id_);
