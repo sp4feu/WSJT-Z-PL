@@ -251,6 +251,7 @@ public:
   QString alertCmdLine() const;
   bool freezeBA() const;
   bool removeExtra() const;
+  bool strikeWorked() const;
 
   SpecialOperatingActivity special_op_id () const;
 

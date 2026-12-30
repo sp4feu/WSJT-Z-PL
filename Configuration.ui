@@ -3739,6 +3739,16 @@ Right click for insert and delete options.</string>
              </property>
             </widget>
            </item>
+           <item row="4" column="0" colspan="3">
+            <widget class="QCheckBox" name="cb_strikeWorked">
+             <property name="toolTip">
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Draw a line through stations already worked on the current band. CQ callers that have not been worked keep their normal highlighting.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             </property>
+             <property name="text">
+              <string>Strike through worked stations</string>
+             </property>
+            </widget>
+           </item>
            <item row="6" column="0">
             <widget class="QLabel" name="label_22">
              <property name="text">

@@ -543,7 +543,7 @@
 <context>
     <name>Configuration::impl</name>
     <message>
-        <location filename="../Configuration.cpp" line="+1416"/>
+        <location filename="../Configuration.cpp" line="+1418"/>
         <location line="+183"/>
         <location line="+28"/>
         <source>&amp;Delete</source>
@@ -596,7 +596,7 @@
         <translation>&amp;Resetuj</translation>
     </message>
     <message>
-        <location line="+832"/>
+        <location line="+835"/>
         <source>Serial Port:</source>
         <translation>Port szeregowy:</translation>
     </message>
@@ -704,7 +704,7 @@ Format:
         <translation>Trwa wyszukiwanie DNS, spróbuj ponownie później</translation>
     </message>
     <message>
-        <location line="+413"/>
+        <location line="+414"/>
         <source>Reset Decode Highlighting</source>
         <translation>Resetuj wyróżnianie dekodowań</translation>
     </message>
@@ -1343,7 +1343,7 @@ Błąd: %2 - %3</translation>
 <context>
     <name>DisplayText</name>
     <message>
-        <location filename="../widgets/displaytext.cpp" line="+39"/>
+        <location filename="../widgets/displaytext.cpp" line="+40"/>
         <source>&amp;Erase</source>
         <translation>&amp;Wyczyść</translation>
     </message>
@@ -1831,7 +1831,7 @@ Błąd: %2 - %3</translation>
 <context>
     <name>FrequencyDialog</name>
     <message>
-        <location filename="../Configuration.cpp" line="-4005"/>
+        <location filename="../Configuration.cpp" line="-4011"/>
         <source>Add Frequency</source>
         <translation>Dodaj częstotliwość</translation>
     </message>
@@ -8337,12 +8337,12 @@ okresów nadawania.</translation>
     <message>
         <location line="-48"/>
         <location line="+53"/>
-        <location line="+2464"/>
+        <location line="+2474"/>
         <source>Both</source>
         <translation>Oba</translation>
     </message>
     <message>
-        <location line="-2503"/>
+        <location line="-2513"/>
         <source>Select the audio CODEC to use for receiving.</source>
         <translation>Wybierz kodek audio używany do odbioru.</translation>
     </message>
@@ -9451,6 +9451,16 @@ Kliknij prawym, aby wstawić lub usunąć.</translation>
         <location line="+3"/>
         <source>Display colours/dxcc for all messages</source>
         <translation>Pokazuj kolory/DXCC dla wszystkich komunikatów</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Draw a line through stations already worked on the current band. CQ callers that have not been worked keep their normal highlighting.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Przekreślaj stacje już zrobione na bieżącym paśmie. Stacje wołające CQ, których jeszcze nie zrobiono, zachowują zwykłe wyróżnienie.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Strike through worked stations</source>
+        <translation>Przekreślaj stacje już zrobione</translation>
     </message>
     <message>
         <location line="+7"/>

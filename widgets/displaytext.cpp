@@ -8,6 +8,7 @@
 #include <QTextCharFormat>
 #include <QTextCursor>
 #include <QTextBlock>
+#include <QTextFragment>
 #include <QMenu>
 #include <QAction>
 #include <QListIterator>
@@ -71,12 +72,33 @@ void DisplayText::erase ()
 void DisplayText::setContentFont(QFont const& font)
 {
   char_font_ = font;
-  selectAll ();
   auto cursor = textCursor ();
   cursor.beginEditBlock ();
-  auto char_format = cursor.charFormat ();
-  char_format.setFont (char_font_);
-  cursor.mergeCharFormat (char_format);
+  // Apply the new font fragment by fragment so worked-station strike-out,
+  // PSK underline, and bold highlighting survive a font change.
+  for (auto block = document ()->begin (); block != document ()->end (); block = block.next ())
+    {
+      for (auto it = block.begin (); !it.atEnd (); ++it)
+        {
+          QTextFragment const fragment = it.fragment ();
+          if (!fragment.isValid () || fragment.length () <= 0)
+            {
+              continue;
+            }
+          auto char_format = fragment.charFormat ();
+          bool const strike = char_format.fontStrikeOut ();
+          bool const underline = char_format.fontUnderline ();
+          int const weight = char_format.fontWeight ();
+          char_format.setFont (char_font_);
+          char_format.setFontStrikeOut (strike);
+          char_format.setFontUnderline (underline);
+          char_format.setFontWeight (weight);
+          QTextCursor fragment_cursor {document ()};
+          fragment_cursor.setPosition (fragment.position ());
+          fragment_cursor.setPosition (fragment.position () + fragment.length (), QTextCursor::KeepAnchor);
+          fragment_cursor.setCharFormat (char_format);
+        }
+    }
   cursor.clearSelection ();
   cursor.movePosition (QTextCursor::End);
 
@@ -150,11 +172,11 @@ namespace
 }
 
 void DisplayText::insertText(QString const& text, QColor bg, QColor fg
-                             , QString const& call1, QString const& call2, QTextCursor::MoveOperation location, bool psk_highlight)
+                             , QString const& call1, QString const& call2, QTextCursor::MoveOperation location, bool psk_highlight, bool strike_out)
 {
 
     if (m_freezeUpdates) {
-        m_updateBuffer.append({text, bg, fg, call1, call2, location, psk_highlight});
+        m_updateBuffer.append({text, bg, fg, call1, call2, location, psk_highlight, strike_out});
         return;
     }
 
@@ -163,6 +185,7 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
   auto block_format = cursor.blockFormat ();
   auto format = cursor.blockCharFormat ();
   format.setFont (char_font_);
+  format.setFontStrikeOut (false);
   if (psk_highlight) {
     format.setFontUnderline (true);
   }
@@ -234,6 +257,29 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
         }
     }
   cursor.insertText(text.mid (text_index), format);
+
+  // JTDX strikes only the QSO message: leave the time/SNR/DT/frequency columns
+  // and any appended country text readable.
+  if (strike_out)
+    {
+      int const padding = text.indexOf (QLatin1Char {' '}) > 4 ? 2 : 0;
+      int const body_start = 22 + padding;
+      int body_end = text.indexOf (QChar::Nbsp);
+      if (body_end < 0)
+        {
+          body_end = text.size ();
+        }
+      if (body_start >= 0 && body_start < body_end && body_start < text.size ())
+        {
+          int const line_start = cursor.block ().position ();
+          QTextCursor strike_cursor {document ()};
+          strike_cursor.setPosition (line_start + body_start);
+          strike_cursor.setPosition (line_start + qMin (body_end, text.size ()), QTextCursor::KeepAnchor);
+          QTextCharFormat strike_format;
+          strike_format.setFontStrikeOut (true);
+          strike_cursor.mergeCharFormat (strike_format);
+        }
+    }
 
   // position so viewport scrolled to left
   cursor.movePosition (QTextCursor::StartOfLine);
@@ -432,6 +478,119 @@ QString DisplayText::appendWorkedB4 (QString message, QString call, QString cons
     return leftJustifyAppendage (message, extra);
 }
 
+bool DisplayText::shouldStrikeWorked (QString call, QString const& message, QString const& grid,
+                                      LogBook const& logBook, QString const& currentBand,
+                                      QString const& currentMode) const
+{
+  // Same call normalization as appendWorkedB4, including CQ modifiers such as "CQ POTA".
+  if (call.length () == 2)
+    {
+      int i0 = message.indexOf ("CQ " + call);
+      if (i0 < 0)
+        {
+          return false;
+        }
+      call = message.mid (i0 + 6, -1);
+      i0 = call.indexOf (" ");
+      call = call.mid (0, i0);
+    }
+  if (call.length () < 3)
+    {
+      return false;
+    }
+  static const QRegularExpression reAlnum {"[0-9]|[A-Z]"};
+  if (!call.contains (reAlnum))
+    {
+      return false;
+    }
+
+  auto const& looked_up = logBook.countries ()->lookup (call);
+  bool callB4 = false;
+  bool countryB4 = false;
+  bool gridB4 = false;
+  bool continentB4 = false;
+  bool CQZoneB4 = false;
+  bool ITUZoneB4 = false;
+  bool callB4onBand = false;
+  bool countryB4onBand = false;
+  bool gridB4onBand = false;
+  bool continentB4onBand = false;
+  bool CQZoneB4onBand = false;
+  bool ITUZoneB4onBand = false;
+  logBook.match (call, currentMode, grid, looked_up, callB4, countryB4, gridB4, continentB4,
+                 CQZoneB4, ITUZoneB4);
+  logBook.match (call, currentMode, grid, looked_up, callB4onBand, countryB4onBand, gridB4onBand,
+                 continentB4onBand, CQZoneB4onBand, ITUZoneB4onBand, currentBand);
+  if (grid.isEmpty ())
+    {
+      gridB4 = true;
+      gridB4onBand = true;
+    }
+
+  // JTDX treats a station as worked when it matches none of the enabled New
+  // categories. A call already in the log for this band is the worked-call test
+  // WSJT-Z users expect, even when New Call highlighting is switched off.
+  if (!callB4onBand)
+    {
+      return false;
+    }
+  if (!m_config)
+    {
+      return true;
+    }
+
+  using Highlight = DecodeHighlightingModel::Highlight;
+  for (auto const& item : m_config->decode_highlighting ().items ())
+    {
+      if (!item.enabled_)
+        {
+          continue;
+        }
+      switch (item.type_)
+        {
+        case Highlight::Call:
+          if (!callB4) return false;
+          break;
+        case Highlight::CallBand:
+          if (!callB4onBand) return false;
+          break;
+        case Highlight::DXCC:
+          if (!countryB4) return false;
+          break;
+        case Highlight::DXCCBand:
+          if (!countryB4onBand) return false;
+          break;
+        case Highlight::Grid:
+          if (!gridB4) return false;
+          break;
+        case Highlight::GridBand:
+          if (!gridB4onBand) return false;
+          break;
+        case Highlight::Continent:
+          if (!continentB4) return false;
+          break;
+        case Highlight::ContinentBand:
+          if (!continentB4onBand) return false;
+          break;
+        case Highlight::CQZone:
+          if (!CQZoneB4) return false;
+          break;
+        case Highlight::CQZoneBand:
+          if (!CQZoneB4onBand) return false;
+          break;
+        case Highlight::ITUZone:
+          if (!ITUZoneB4) return false;
+          break;
+        case Highlight::ITUZoneBand:
+          if (!ITUZoneB4onBand) return false;
+          break;
+        default:
+          break;
+        }
+    }
+  return true;
+}
+
 QString DisplayText::leftJustifyAppendage (QString message, QString const& appendage0) const
 {
   QString appendage=appendage0;
@@ -496,6 +655,7 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
   decodedText.deCallAndGrid (/*out*/ dxCall, dxGrid);
   if(!dxGrid.contains(kReGrid)) dxGrid="";
   message = message.left (message.indexOf (QChar::Nbsp)).trimmed ();
+  QString const stationMessage = message;
 
   // Z
   if (m_config->removeExtra()) {
@@ -557,7 +717,12 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
   if (filtered)
         message = leftJustifyAppendage (message, "[F]");
 
-  insertText (message.trimmed (), bg, fg, decodedText.call (), dxCall);
+  // When the option is on, Band Activity strikes worked stations and leaves
+  // CQ callers that have not been worked unstruck, with their CQ highlight.
+  // A worked station that is itself calling CQ is struck and keeps the CQ color.
+  bool const worked = isBandActivity && m_config && m_config->strikeWorked ()
+    && shouldStrikeWorked (dxCall, stationMessage, dxGrid, logBook, currentBand, mode);
+  insertText (message.trimmed (), bg, fg, decodedText.call (), dxCall, QTextCursor::End, false, worked);
 }
 
 
@@ -683,25 +848,39 @@ void DisplayText::highlight_callsign_line (QString const& callsign, QColor const
       if (!cursor.isNull () && cursor.hasSelection ())
         {
           cursor.select (QTextCursor::LineUnderCursor);
-          auto format = cursor.charFormat ();
-          if (bg.isValid ())
-            format.setBackground (bg);
-          else
-            format.clearBackground ();
-          if (fg.isValid ())
-            format.setForeground (fg);
-          else
-            format.clearForeground ();
-          bool lineHighlight = psk_highlight && is_transmitting_call(cursor.selectedText(), callsign);
-          if (m_config && m_config->decoded_text_psk_highlight())
+          bool const lineHighlight = psk_highlight && is_transmitting_call(cursor.selectedText(), callsign);
+          auto const block = cursor.block ();
+          for (auto it = block.begin (); !it.atEnd (); ++it)
             {
-              format.setFontUnderline (lineHighlight);
+              QTextFragment const fragment = it.fragment ();
+              if (!fragment.isValid () || fragment.length () <= 0)
+                {
+                  continue;
+                }
+              auto format = fragment.charFormat ();
+              bool const strike = format.fontStrikeOut ();
+              if (bg.isValid ())
+                format.setBackground (bg);
+              else
+                format.clearBackground ();
+              if (fg.isValid ())
+                format.setForeground (fg);
+              else
+                format.clearForeground ();
+              if (m_config && m_config->decoded_text_psk_highlight())
+                {
+                  format.setFontUnderline (lineHighlight);
+                }
+              else
+                {
+                  format.setFontWeight (lineHighlight ? QFont::Bold : QFont::Normal);
+                }
+              format.setFontStrikeOut (strike);
+              QTextCursor fragment_cursor {document ()};
+              fragment_cursor.setPosition (fragment.position ());
+              fragment_cursor.setPosition (fragment.position () + fragment.length (), QTextCursor::KeepAnchor);
+              fragment_cursor.mergeCharFormat (format);
             }
-          else
-            {
-              format.setFontWeight (lineHighlight ? QFont::Bold : QFont::Normal);
-            }
-          cursor.mergeCharFormat (format);
         }
     }
 }
@@ -859,10 +1038,11 @@ void DisplayText::flushUpdates() {
         QString call1, call2;
         QTextCursor::MoveOperation location;
         bool psk_highlight;
+        bool strike_out;
 
-        std::tie(text, bg, fg, call1, call2, location, psk_highlight) = update;
+        std::tie(text, bg, fg, call1, call2, location, psk_highlight, strike_out) = update;
 
-        insertText(text, bg, fg, call1, call2, location, psk_highlight);
+        insertText(text, bg, fg, call1, call2, location, psk_highlight, strike_out);
     }
     m_updateBuffer.clear();
 }
