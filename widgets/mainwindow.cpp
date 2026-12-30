@@ -38,6 +38,10 @@
 #include <QAction>
 #include <QButtonGroup>
 #include <QActionGroup>
+#include <QToolBar>
+#include <QHBoxLayout>
+#include <QPushButton>
+#include <QSizePolicy>
 #include <QSplashScreen>
 #include <QUdpSocket>
 #include <QAbstractItemView>
@@ -516,6 +520,7 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
   m_block_udp_status_updates {false}
 {
   ui->setupUi(this);
+  setupBandModeBar ();
 
   // Keep both decoder panes usable on platforms with larger native controls,
   // and reserve additional vertical space for the decoder area.
@@ -1740,6 +1745,7 @@ void MainWindow::writeSettings()
   m_settings->setValue ("showCallInfo", ui->actionCall_info->isChecked());
   m_settings->setValue ("filter_enabled", ui->cb_filtering->isChecked());
   m_settings->setValue ("darkMode", ui->actionDark_mode->isChecked());
+  m_settings->setValue ("bandBarVisible", m_bandBarAction && m_bandBarAction->isChecked ());
   m_settings->setValue ("rawViewDisplayed", m_unfilteredView && m_unfilteredView->isVisible ());
   m_settings->setValue ("pskViewDisplayed", m_pskReporterView && m_pskReporterView->isVisible ());
   m_settings->setValue ("txFirstLock",  m_TxFirstLock);
@@ -1993,6 +1999,22 @@ void MainWindow::readSettings()
   ui->cbDockWF->setChecked(m_settings->value("dockWaterfall", false).toBool());
   ui->actionCall_info->setChecked(m_settings->value("showCallInfo", false).toBool());
   ui->actionDark_mode->setChecked(m_settings->value("darkMode", false).toBool());
+  if (m_bandBarAction)
+    {
+      // Default off. A missing Common/bandBarVisible key means the user has never
+      // turned the bar on. Apply visibility after restoreState, which can otherwise
+      // show the toolbar from a saved main-window layout.
+      bool const band_bar_visible = m_settings->value ("bandBarVisible", false).toBool ();
+      // setChecked can emit toggled. Block that so a restore cannot write the
+      // choice into a nested settings group.
+      bool const blocked = m_bandBarAction->blockSignals (true);
+      m_bandBarAction->setChecked (band_bar_visible);
+      m_bandBarAction->blockSignals (blocked);
+      if (m_bandModeBar)
+        {
+          m_bandModeBar->setVisible (band_bar_visible);
+        }
+    }
   ui->cb_filtering->setChecked(m_settings->value("filter_enabled", true).toBool());
   // Misc tab
   ui->cb_autoModeSwitch->setChecked(m_settings->value("autoModeSwitchEnabled", false).toBool());
@@ -3395,6 +3417,7 @@ void MainWindow::displayDialFrequency ()
 
   update_dynamic_property (ui->labDialFreq, "oob", !valid);
   ui->labDialFreq->setText (Radio::pretty_frequency_MHz_string (dial_frequency));
+  updateBandModeBar ();
 }
 
   void MainWindow::stopWRTimeout()
@@ -3822,6 +3845,7 @@ void MainWindow::setup_status_bar (bool vhf)
   } else {
     if (!m_config.PWR_and_SWR () && band_hopping_label.isVisible ()) statusBar ()->removeWidget (&band_hopping_label);
   }
+  updateBandModeBar ();
   applyDtChrome ();
 }
 
@@ -3915,7 +3939,8 @@ void MainWindow::applyAutoSync ()
 
 void MainWindow::applyDtChrome ()
 {
-  if (!m_haveDtChrome || dtBand (m_dtChrome) == DtBand::Normal)
+  bool const warning = m_haveDtChrome && dtBand (m_dtChrome) != DtBand::Normal;
+  if (!warning)
     {
       ui->bandComboBox->setStyleSheet (QString {});
       if (ui->bandComboBox->lineEdit ())
@@ -3926,26 +3951,282 @@ void MainWindow::applyDtChrome ()
         {
           mode_label.setStyleSheet (m_modeLabelStyle);
         }
+    }
+  else
+    {
+      QColor const band_bg = dtChromeBackground (m_dtChrome, QColor {255, 255, 255});
+      QColor const band_fg = dtChromeForeground (m_dtChrome);
+      QString const band_style = QString {
+          "QComboBox, QComboBox QLineEdit { background-color: %1; color: %2; }"
+        }.arg (band_bg.name (), band_fg.name ());
+      ui->bandComboBox->setStyleSheet (band_style);
+
+      QColor mode_base {255, 102, 153};
+      if (m_modeLabelStyle.contains (QLatin1Char {'#'}))
+        {
+          int const hash = m_modeLabelStyle.lastIndexOf (QLatin1Char {'#'});
+          mode_base = QColor {m_modeLabelStyle.mid (hash, 7)};
+        }
+      QColor const mode_bg = dtChromeBackground (m_dtChrome, mode_base);
+      QColor const mode_fg = dtChromeForeground (m_dtChrome);
+      mode_label.setStyleSheet (QString {"QLabel{color: %1; background-color: %2}"}
+                                .arg (mode_fg.name (), mode_bg.name ()));
+    }
+
+  // The selected band button and the mode box carry the same shared-DT warning
+  // that previously colored the band combo and the status-bar mode label.
+  QString const current_band = ui->bandComboBox->currentText ().trimmed ();
+  for (auto it = m_bandBarButtons.constBegin (); it != m_bandBarButtons.constEnd (); ++it)
+    {
+      QPushButton * button = it.value ();
+      if (!button)
+        {
+          continue;
+        }
+      bool const selected = it.key ().compare (current_band, Qt::CaseInsensitive) == 0;
+      if (selected && warning)
+        {
+          QColor const bg = dtChromeBackground (m_dtChrome, QColor {0, 224, 0});
+          QColor const fg = dtChromeForeground (m_dtChrome);
+          button->setStyleSheet (QString {
+              "QPushButton { background-color: %1; color: %2; border: 1px solid #707070;"
+              " font-weight: bold; padding: 1px 2px; }"
+            }.arg (bg.name (), fg.name ()));
+        }
+      else if (selected)
+        {
+          button->setStyleSheet (
+              "QPushButton { background-color: #00e000; color: #000000; border: 1px solid #00a000;"
+              " font-weight: bold; padding: 1px 2px; }");
+        }
+      else
+        {
+          button->setStyleSheet (
+              "QPushButton { background-color: #e6e6e6; color: #000000; border: 1px solid #b0b0b0;"
+              " padding: 1px 2px; }"
+              "QPushButton:hover { background-color: #f4f4f4; }");
+        }
+    }
+
+  QString const idle_mode_style {
+      "QPushButton { background-color: #e6e6e6; color: #000000; border: 1px solid #b0b0b0;"
+      " padding: 1px 2px; }"
+      "QPushButton:hover { background-color: #f4f4f4; }"
+    };
+  if (m_bandBarFt8)
+    {
+      m_bandBarFt8->setStyleSheet (idle_mode_style);
+    }
+  if (m_bandBarFt4)
+    {
+      m_bandBarFt4->setStyleSheet (idle_mode_style);
+    }
+
+  if (m_modeBox)
+    {
+      if (warning)
+        {
+          QColor const bg = dtChromeBackground (m_dtChrome, QColor {0, 224, 0});
+          QColor const fg = dtChromeForeground (m_dtChrome);
+          m_modeBox->setStyleSheet (QString {
+              "QLabel { background-color: %1; color: %2; font-weight: bold;"
+              " border: 1px solid #707070; padding: 1px 8px; }"
+            }.arg (bg.name (), fg.name ()));
+        }
+      else
+        {
+          m_modeBox->setStyleSheet (
+              "QLabel { background-color: #00e000; color: #000000; font-weight: bold;"
+              " border: 1px solid #00a000; padding: 1px 8px; }");
+        }
+    }
+}
+
+QString MainWindow::bandModeBoxText () const
+{
+  // Prefer the radio mode, the way the reference bar shows DIGU beside the dial.
+  switch (m_rigState.mode ())
+    {
+    case Transceiver::CW: return QStringLiteral ("CW");
+    case Transceiver::CW_R: return QStringLiteral ("CW-R");
+    case Transceiver::USB: return QStringLiteral ("USB");
+    case Transceiver::LSB: return QStringLiteral ("LSB");
+    case Transceiver::FSK: return QStringLiteral ("FSK");
+    case Transceiver::FSK_R: return QStringLiteral ("FSK-R");
+    case Transceiver::DIG_U: return QStringLiteral ("DIGU");
+    case Transceiver::DIG_L: return QStringLiteral ("DIGL");
+    case Transceiver::AM: return QStringLiteral ("AM");
+    case Transceiver::FM: return QStringLiteral ("FM");
+    case Transceiver::DIG_FM: return QStringLiteral ("DIGFM");
+    case Transceiver::UNK:
+      break;
+    }
+
+  if (!mode_label.text ().isEmpty ())
+    {
+      return mode_label.text ();
+    }
+  return m_mode;
+}
+
+void MainWindow::setupBandModeBar ()
+{
+  m_modeBox = new QLabel {this};
+  m_modeBox->setObjectName (QStringLiteral ("modeBox"));
+  m_modeBox->setAlignment (Qt::AlignCenter);
+  m_modeBox->setMinimumWidth (52);
+  m_modeBox->setToolTip (tr ("Operating mode"));
+  if (auto * freq_row = ui->horizontalLayout_19)
+    {
+      int const freq_index = freq_row->indexOf (ui->labDialFreq);
+      freq_row->insertWidget (freq_index < 0 ? freq_row->count () : freq_index, m_modeBox);
+    }
+
+  m_bandModeBar = new QToolBar {tr ("Band bar"), this};
+  m_bandModeBar->setObjectName (QStringLiteral ("bandModeBar"));
+  m_bandModeBar->setMovable (false);
+  m_bandModeBar->setFloatable (false);
+  m_bandModeBar->setContextMenuPolicy (Qt::PreventContextMenu);
+  m_bandModeBar->setIconSize (QSize {0, 0});
+
+  auto * row = new QWidget {m_bandModeBar};
+  auto * layout = new QHBoxLayout {row};
+  layout->setContentsMargins (2, 1, 2, 1);
+  layout->setSpacing (2);
+
+  auto add_button = [this, layout] (QString const& text, QString const& tip) {
+    auto * button = new QPushButton {text, m_bandModeBar};
+    button->setObjectName (QStringLiteral ("bandBar_") + text);
+    button->setFocusPolicy (Qt::NoFocus);
+    button->setSizePolicy (QSizePolicy::Expanding, QSizePolicy::Fixed);
+    button->setMinimumHeight (22);
+    button->setToolTip (tip);
+    layout->addWidget (button, 1);
+    return button;
+  };
+
+  m_bandBarFt8 = add_button (QStringLiteral ("FT8"), tr ("Switch to FT8 mode."));
+  m_bandBarFt4 = add_button (QStringLiteral ("FT4"), tr ("Switch to FT4 mode"));
+  connect (m_bandBarFt8, &QPushButton::clicked, this, [this] { on_ft8Button_clicked (); });
+  connect (m_bandBarFt4, &QPushButton::clicked, this, [this] { on_ft4Button_clicked (); });
+
+  QStringList const bands {
+      QStringLiteral ("160m"), QStringLiteral ("80m"), QStringLiteral ("40m"),
+      QStringLiteral ("30m"), QStringLiteral ("20m"), QStringLiteral ("17m"),
+      QStringLiteral ("15m"), QStringLiteral ("12m"), QStringLiteral ("10m"),
+      QStringLiteral ("6m"), QStringLiteral ("2m"), QStringLiteral ("70cm")
+    };
+  for (QString const& band : bands)
+    {
+      QPushButton * button = add_button (band, tr ("Switch to the %1 band").arg (band));
+      m_bandBarButtons.insert (band, button);
+      connect (button, &QPushButton::clicked, this, [this, band] { selectBandFromBar (band); });
+    }
+
+  m_bandModeBar->addWidget (row);
+  // Stretch the button row across the toolbar.
+  row->setSizePolicy (QSizePolicy::Expanding, QSizePolicy::Preferred);
+  addToolBar (Qt::TopToolBarArea, m_bandModeBar);
+  // Hidden until View → Band bar is turned on, or a saved choice restores it.
+  m_bandModeBar->hide ();
+
+  m_bandBarAction = new QAction {tr ("Band bar"), this};
+  m_bandBarAction->setObjectName (QStringLiteral ("actionBandBar"));
+  m_bandBarAction->setCheckable (true);
+  m_bandBarAction->setChecked (false);
+  ui->menuView->insertAction (ui->actionDark_mode, m_bandBarAction);
+  connect (m_bandBarAction, &QAction::toggled, this, [this] (bool checked) {
+      if (m_bandModeBar)
+        {
+          m_bandModeBar->setVisible (checked);
+        }
+      if (m_settings)
+        {
+          // readSettings and writeSettings store this key in Common, beside darkMode.
+          // A root or MainWindow key would be ignored and the bar would stay hidden.
+          m_settings->beginGroup (QStringLiteral ("Common"));
+          m_settings->setValue (QStringLiteral ("bandBarVisible"), checked);
+          m_settings->endGroup ();
+          m_settings->sync ();
+        }
+    });
+
+  updateBandModeBar ();
+}
+
+void MainWindow::updateBandModeBar ()
+{
+  if (m_modeBox)
+    {
+      m_modeBox->setText (bandModeBoxText ());
+    }
+  applyDtChrome ();
+}
+
+void MainWindow::selectBandFromBar (QString const& band)
+{
+  int row = m_config.frequencies ()->best_working_frequency (band);
+  if (row >= 0)
+    {
+      ui->bandComboBox->setCurrentIndex (row);
+      on_bandComboBox_activated (row);
+      updateBandModeBar ();
       return;
     }
 
-  QColor const band_bg = dtChromeBackground (m_dtChrome, QColor {255, 255, 255});
-  QColor const band_fg = dtChromeForeground (m_dtChrome);
-  QString const band_style = QString {
-      "QComboBox, QComboBox QLineEdit { background-color: %1; color: %2; }"
-    }.arg (band_bg.name (), band_fg.name ());
-  ui->bandComboBox->setStyleSheet (band_style);
-
-  QColor mode_base {255, 102, 153};
-  if (m_modeLabelStyle.contains (QLatin1Char {'#'}))
+  // The current mode may have no filtered frequency on this band. Use any
+  // listed frequency in the band, then the usual digital calling frequency.
+  Frequency frequency {0};
+  auto const wanted_mode = Modes::value (m_mode);
+  for (auto const& item : m_config.frequencies ()->frequency_list ())
     {
-      int const hash = m_modeLabelStyle.lastIndexOf (QLatin1Char {'#'});
-      mode_base = QColor {m_modeLabelStyle.mid (hash, 7)};
+      if (m_config.bands ()->find (item.frequency_) != band)
+        {
+          continue;
+        }
+      if (item.mode_ == wanted_mode || item.mode_ == Modes::ALL)
+        {
+          frequency = item.frequency_;
+          break;
+        }
+      if (!frequency)
+        {
+          frequency = item.frequency_;
+        }
     }
-  QColor const mode_bg = dtChromeBackground (m_dtChrome, mode_base);
-  QColor const mode_fg = dtChromeForeground (m_dtChrome);
-  mode_label.setStyleSheet (QString {"QLabel{color: %1; background-color: %2}"}
-                            .arg (mode_fg.name (), mode_bg.name ()));
+  if (!frequency)
+    {
+      static QHash<QString, Frequency> const defaults {
+          {QStringLiteral ("160m"), 1840000u},
+          {QStringLiteral ("80m"), 3573000u},
+          {QStringLiteral ("40m"), 7074000u},
+          {QStringLiteral ("30m"), 10136000u},
+          {QStringLiteral ("20m"), 14074000u},
+          {QStringLiteral ("17m"), 18100000u},
+          {QStringLiteral ("15m"), 21074000u},
+          {QStringLiteral ("12m"), 24915000u},
+          {QStringLiteral ("10m"), 28074000u},
+          {QStringLiteral ("6m"), 50313000u},
+          {QStringLiteral ("2m"), 144174000u},
+          {QStringLiteral ("70cm"), 432174000u},
+        };
+      frequency = defaults.value (band, 0);
+    }
+  if (!frequency)
+    {
+      return;
+    }
+
+  ui->bandComboBox->setCurrentText (band);
+  m_bandEdited = true;
+  band_changed (frequency);
+  m_wideGraph->setRxBand (band);
+  if (m_config.clearRX ())
+    {
+      clearRXWindows ();
+    }
+  m_lastCall.clear ();
+  updateBandModeBar ();
 }
 
 void MainWindow::update_auto_call_pileup_mode_ui()
@@ -12020,6 +12301,7 @@ void MainWindow::on_sbSubmode_valueChanged(int n)
   } else {
     mode_label.setText (m_mode);
   }
+  updateBandModeBar ();
   if(m_mode=="Q65") {
     if(((m_nSubMode==4 && m_TRperiod==60.0) || (m_nSubMode==3 && m_TRperiod==30.0) ||
        (m_nSubMode==2 && m_TRperiod==15.0)) && ui->TxFreqSpinBox->value()!=700) {
@@ -16232,6 +16514,7 @@ void MainWindow::on_actionDark_mode_triggered() {
         qso_count.setStyleSheet ("QLabel{background-color: #00bbbb; padding-left: 10px; padding-right: 10px}");
         initialize_fonts();
     }
+    updateBandModeBar ();
 }
 
 QString MainWindow::stateLookup(QString callsign) {
