@@ -6013,6 +6013,18 @@ Sprawdź antenę</translation>
         <source>Auto-sync: internal time shifted by %1 s</source>
         <translation>Auto-synchronizacja: czas wewnętrzny przesunięty o %1 s</translation>
     </message>
+    <message>
+        <source>Band bar</source>
+        <translation>Belka pasm</translation>
+    </message>
+    <message>
+        <source>CAT connection</source>
+        <translation>Połączenie CAT</translation>
+    </message>
+    <message>
+        <source>Switch to the %1 band</source>
+        <translation>Przełącz na pasmo %1</translation>
+    </message>
 </context>
 <context>
     <name>MessageAveraging</name>

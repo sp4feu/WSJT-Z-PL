@@ -4,6 +4,7 @@
 
 #include <QMainWindow>
 #include <QByteArray>
+#include <QHash>
 #include <QString>
 #include <QStringList>
 #include <QLabel>
@@ -77,6 +78,9 @@ class QSharedMemory;
 class QSplashScreen;
 class QSettings;
 class QLineEdit;
+class QAction;
+class QPushButton;
+class QToolBar;
 class QPoint;
 class QFont;
 class QHostInfo;
@@ -837,6 +841,12 @@ private:
   QLabel config_label;
   QLabel mode_label;
   QLabel last_tx_label;
+  QToolBar * m_bandModeBar {nullptr};
+  QAction * m_bandBarAction {nullptr};
+  QLabel * m_modeBox {nullptr};
+  QPushButton * m_bandBarFt8 {nullptr};
+  QPushButton * m_bandBarFt4 {nullptr};
+  QHash<QString, QPushButton *> m_bandBarButtons;
   // Z
   QVector<QVector<int>> busySlots;
   QLabel qso_count;
@@ -1121,6 +1131,11 @@ private:
   void add_child_to_event_filter (QObject *);
   void remove_child_from_event_filter (QObject *);
   void setup_status_bar (bool vhf);
+  void setupBandModeBar ();
+  void updateBandModeBar ();
+  void selectBandFromBar (QString const& band);
+  QString bandModeBoxText () const;
+  bool catConnected () const;
   void noteDecodedDt (float dt);
   void finishDtChrome ();
   void applyDtChrome ();
