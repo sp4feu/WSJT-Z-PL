@@ -4013,13 +4013,17 @@ void MainWindow::applyDtChrome ()
       " padding: 1px 2px; }"
       "QPushButton:hover { background-color: #f4f4f4; }"
     };
+  QString const selected_mode_style {
+      "QPushButton { background-color: #00e000; color: #000000; border: 1px solid #00a000;"
+      " font-weight: bold; padding: 1px 2px; }"
+    };
   if (m_bandBarFt8)
     {
-      m_bandBarFt8->setStyleSheet (idle_mode_style);
+      m_bandBarFt8->setStyleSheet (m_mode == QLatin1String ("FT8") ? selected_mode_style : idle_mode_style);
     }
   if (m_bandBarFt4)
     {
-      m_bandBarFt4->setStyleSheet (idle_mode_style);
+      m_bandBarFt4->setStyleSheet (m_mode == QLatin1String ("FT4") ? selected_mode_style : idle_mode_style);
     }
 
   if (m_modeBox)
@@ -4165,7 +4169,45 @@ void MainWindow::updateBandModeBar ()
 
 void MainWindow::selectBandFromBar (QString const& band)
 {
-  int row = m_config.frequencies ()->best_working_frequency (band);
+  // A band-bar click changes band and returns the operating mode to FT8.
+  // The frequency list is filtered by the current mode, so switch first.
+  // Otherwise a click made in FT4 would stay on the FT4 frequency.
+  if (m_mode != QLatin1String ("FT8"))
+    {
+      on_ft8Button_clicked ();
+    }
+
+  auto const * frequencies = m_config.frequencies ();
+  int ft8_row = -1;
+  int all_mode_row = -1;
+  for (int row = 0; row < frequencies->rowCount (); ++row)
+    {
+      auto const source_index = frequencies->mapToSource (
+          frequencies->index (row, FrequencyList_v2_101::frequency_column));
+      if (!source_index.isValid ())
+        {
+          continue;
+        }
+      auto const& item = frequencies->frequency_list ()[source_index.row ()];
+      if (m_config.bands ()->find (item.frequency_) != band)
+        {
+          continue;
+        }
+      if (item.mode_ == Modes::FT8)
+        {
+          ft8_row = row;
+          if (item.preferred_)
+            {
+              break;
+            }
+        }
+      else if (item.mode_ == Modes::ALL && all_mode_row < 0)
+        {
+          all_mode_row = row;
+        }
+    }
+
+  int const row = ft8_row >= 0 ? ft8_row : all_mode_row;
   if (row >= 0)
     {
       ui->bandComboBox->setCurrentIndex (row);
@@ -4174,22 +4216,24 @@ void MainWindow::selectBandFromBar (QString const& band)
       return;
     }
 
-  // The current mode may have no filtered frequency on this band. Use any
-  // listed frequency in the band, then the usual digital calling frequency.
+  // No FT8 row is visible for this band. Use a listed FT8 frequency, then
+  // the usual FT8 calling frequency.
   Frequency frequency {0};
-  auto const wanted_mode = Modes::value (m_mode);
-  for (auto const& item : m_config.frequencies ()->frequency_list ())
+  for (auto const& item : frequencies->frequency_list ())
     {
       if (m_config.bands ()->find (item.frequency_) != band)
         {
           continue;
         }
-      if (item.mode_ == wanted_mode || item.mode_ == Modes::ALL)
+      if (item.mode_ == Modes::FT8)
         {
           frequency = item.frequency_;
-          break;
+          if (item.preferred_)
+            {
+              break;
+            }
         }
-      if (!frequency)
+      else if (!frequency && item.mode_ == Modes::ALL)
         {
           frequency = item.frequency_;
         }
