@@ -298,6 +298,7 @@ set (wsjtx_CXXSRCS
   widgets/qsymonitor.cpp
   widgets/colorhighlighting.cpp
   WSPR/WsprTxScheduler.cpp
+  widgets/DxClusterWindow.cpp
   widgets/mainwindow.cpp
   Configuration.cpp
   main.cpp

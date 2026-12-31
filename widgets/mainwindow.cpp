@@ -521,6 +521,7 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
 {
   ui->setupUi(this);
   setupBandModeBar ();
+  setupDxCluster ();
 
   // Keep both decoder panes usable on platforms with larger native controls,
   // and reserve additional vertical space for the decoder area.
@@ -1746,6 +1747,14 @@ void MainWindow::writeSettings()
   m_settings->setValue ("filter_enabled", ui->cb_filtering->isChecked());
   m_settings->setValue ("darkMode", ui->actionDark_mode->isChecked());
   m_settings->setValue ("bandBarVisible", m_bandBarAction && m_bandBarAction->isChecked ());
+  m_settings->setValue ("dxClusterVisible", m_dxClusterAction && m_dxClusterAction->isChecked ());
+  if (m_dxClusterWindow)
+    {
+      m_settings->setValue ("dxClusterServer", m_dxClusterWindow->serverHost ());
+      m_settings->setValue ("dxClusterCw", m_dxClusterWindow->cwFilter ());
+      m_settings->setValue ("dxClusterPhone", m_dxClusterWindow->phoneFilter ());
+      m_settings->setValue ("dxClusterDigi", m_dxClusterWindow->digiFilter ());
+    }
   m_settings->setValue ("rawViewDisplayed", m_unfilteredView && m_unfilteredView->isVisible ());
   m_settings->setValue ("pskViewDisplayed", m_pskReporterView && m_pskReporterView->isVisible ());
   m_settings->setValue ("txFirstLock",  m_TxFirstLock);
@@ -2014,6 +2023,24 @@ void MainWindow::readSettings()
         {
           m_bandModeBar->setVisible (band_bar_visible);
         }
+    }
+  if (m_dxClusterAction)
+    {
+      // Default off. A missing Common/dxClusterVisible key leaves the popup closed.
+      bool const dx_cluster_visible = m_settings->value ("dxClusterVisible", false).toBool ();
+      if (m_dxClusterWindow)
+        {
+          m_dxClusterWindow->setServerHost (m_settings->value ("dxClusterServer", QStringLiteral ("www.dxsummit.fi")).toString ());
+          // Digital spots stay on unless the user turns that filter off.
+          m_dxClusterWindow->setModeFilters (
+              m_settings->value ("dxClusterCw", false).toBool (),
+              m_settings->value ("dxClusterPhone", false).toBool (),
+              m_settings->value ("dxClusterDigi", true).toBool ());
+        }
+      bool const blocked = m_dxClusterAction->blockSignals (true);
+      m_dxClusterAction->setChecked (dx_cluster_visible);
+      m_dxClusterAction->blockSignals (blocked);
+      setDxClusterVisible (dx_cluster_visible);
     }
   ui->cb_filtering->setChecked(m_settings->value("filter_enabled", false).toBool());
   // Misc tab
@@ -4152,6 +4179,86 @@ void MainWindow::setupBandModeBar ()
     });
 
   updateBandModeBar ();
+}
+
+void MainWindow::setupDxCluster ()
+{
+  m_dxClusterWindow = new DxClusterWindow {this};
+  m_dxClusterAction = new QAction {tr ("DX Cluster"), this};
+  m_dxClusterAction->setObjectName (QStringLiteral ("actionDxCluster"));
+  m_dxClusterAction->setCheckable (true);
+  m_dxClusterAction->setChecked (false);
+  ui->menuView->insertAction (ui->actionDark_mode, m_dxClusterAction);
+  connect (m_dxClusterAction, &QAction::toggled, this, [this] (bool checked) {
+      setDxClusterVisible (checked);
+      if (m_settings)
+        {
+          m_settings->beginGroup (QStringLiteral ("Common"));
+          m_settings->setValue (QStringLiteral ("dxClusterVisible"), checked);
+          if (m_dxClusterWindow)
+            {
+              m_settings->setValue (QStringLiteral ("dxClusterServer"), m_dxClusterWindow->serverHost ());
+            }
+          m_settings->endGroup ();
+          m_settings->sync ();
+        }
+    });
+  connect (m_dxClusterWindow, &DxClusterWindow::spotActivated, this, &MainWindow::tuneToDxFrequency);
+  connect (m_dxClusterWindow, &DxClusterWindow::serverChanged, this, [this] (QString const& host) {
+      if (m_settings)
+        {
+          m_settings->beginGroup (QStringLiteral ("Common"));
+          m_settings->setValue (QStringLiteral ("dxClusterServer"), host);
+          m_settings->endGroup ();
+          m_settings->sync ();
+        }
+    });
+  connect (m_dxClusterWindow, &DxClusterWindow::filtersChanged, this, [this] {
+      if (m_settings && m_dxClusterWindow)
+        {
+          m_settings->beginGroup (QStringLiteral ("Common"));
+          m_settings->setValue (QStringLiteral ("dxClusterCw"), m_dxClusterWindow->cwFilter ());
+          m_settings->setValue (QStringLiteral ("dxClusterPhone"), m_dxClusterWindow->phoneFilter ());
+          m_settings->setValue (QStringLiteral ("dxClusterDigi"), m_dxClusterWindow->digiFilter ());
+          m_settings->endGroup ();
+          m_settings->sync ();
+        }
+    });
+  connect (m_dxClusterWindow, &DxClusterWindow::closedByUser, this, [this] {
+      if (m_dxClusterAction && m_dxClusterAction->isChecked ())
+        {
+          m_dxClusterAction->setChecked (false);
+        }
+    });
+}
+
+void MainWindow::setDxClusterVisible (bool visible)
+{
+  if (!m_dxClusterWindow)
+    {
+      return;
+    }
+  if (visible)
+    {
+      m_dxClusterWindow->setLoginCall (m_config.my_callsign ());
+      m_dxClusterWindow->start ();
+    }
+  else
+    {
+      m_dxClusterWindow->stop ();
+    }
+}
+
+void MainWindow::tuneToDxFrequency (double frequency_khz)
+{
+  if (!(frequency_khz > 0.0))
+    {
+      return;
+    }
+  // DX Summit frequencies are in kHz. setRig is the same path the dial uses.
+  Frequency const hz = static_cast<Frequency> (frequency_khz * 1000.0 + 0.5);
+  setRig (hz);
+  displayDialFrequency ();
 }
 
 void MainWindow::updateBandModeBar ()
