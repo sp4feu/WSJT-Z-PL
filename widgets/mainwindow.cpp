@@ -2015,7 +2015,7 @@ void MainWindow::readSettings()
           m_bandModeBar->setVisible (band_bar_visible);
         }
     }
-  ui->cb_filtering->setChecked(m_settings->value("filter_enabled", true).toBool());
+  ui->cb_filtering->setChecked(m_settings->value("filter_enabled", false).toBool());
   // Misc tab
   ui->cb_autoModeSwitch->setChecked(m_settings->value("autoModeSwitchEnabled", false).toBool());
   ui->pb_ModeChangeNow->setVisible(ui->cb_autoModeSwitch->isChecked());
