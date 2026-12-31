@@ -1135,6 +1135,7 @@ private:
   void updateBandModeBar ();
   void selectBandFromBar (QString const& band);
   QString bandModeBoxText () const;
+  bool catConnected () const;
   void noteDecodedDt (float dt);
   void finishDtChrome ();
   void applyDtChrome ();

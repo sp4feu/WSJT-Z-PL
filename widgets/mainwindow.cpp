@@ -4037,40 +4037,36 @@ void MainWindow::applyDtChrome ()
               " border: 1px solid #707070; padding: 1px 8px; }"
             }.arg (bg.name (), fg.name ()));
         }
-      else
+      else if (catConnected ())
         {
           m_modeBox->setStyleSheet (
               "QLabel { background-color: #00e000; color: #000000; font-weight: bold;"
               " border: 1px solid #00a000; padding: 1px 8px; }");
         }
+      else
+        {
+          m_modeBox->setStyleSheet (
+              "QLabel { background-color: #e6e6e6; color: #000000; font-weight: bold;"
+              " border: 1px solid #b0b0b0; padding: 1px 8px; }");
+        }
     }
+}
+
+bool MainWindow::catConnected () const
+{
+  // rig_active_ drops when CAT fails. The last rig state can still say online,
+  // so both checks are required before the box may say CAT OK.
+  return m_config.is_transceiver_online () && m_rigState.online ();
 }
 
 QString MainWindow::bandModeBoxText () const
 {
-  // Prefer the radio mode, the way the reference bar shows DIGU beside the dial.
-  switch (m_rigState.mode ())
+  // The box beside the dial reports the CAT link. It does not show the rig mode.
+  if (catConnected ())
     {
-    case Transceiver::CW: return QStringLiteral ("CW");
-    case Transceiver::CW_R: return QStringLiteral ("CW-R");
-    case Transceiver::USB: return QStringLiteral ("USB");
-    case Transceiver::LSB: return QStringLiteral ("LSB");
-    case Transceiver::FSK: return QStringLiteral ("FSK");
-    case Transceiver::FSK_R: return QStringLiteral ("FSK-R");
-    case Transceiver::DIG_U: return QStringLiteral ("DIGU");
-    case Transceiver::DIG_L: return QStringLiteral ("DIGL");
-    case Transceiver::AM: return QStringLiteral ("AM");
-    case Transceiver::FM: return QStringLiteral ("FM");
-    case Transceiver::DIG_FM: return QStringLiteral ("DIGFM");
-    case Transceiver::UNK:
-      break;
+      return QStringLiteral ("CAT OK");
     }
-
-  if (!mode_label.text ().isEmpty ())
-    {
-      return mode_label.text ();
-    }
-  return m_mode;
+  return QStringLiteral ("NO CAT");
 }
 
 void MainWindow::setupBandModeBar ()
@@ -4078,8 +4074,8 @@ void MainWindow::setupBandModeBar ()
   m_modeBox = new QLabel {this};
   m_modeBox->setObjectName (QStringLiteral ("modeBox"));
   m_modeBox->setAlignment (Qt::AlignCenter);
-  m_modeBox->setMinimumWidth (52);
-  m_modeBox->setToolTip (tr ("Operating mode"));
+  m_modeBox->setMinimumWidth (68);
+  m_modeBox->setToolTip (tr ("CAT connection"));
   if (auto * freq_row = ui->horizontalLayout_19)
     {
       int const freq_index = freq_row->indexOf (ui->labDialFreq);
@@ -11781,6 +11777,7 @@ void MainWindow::handle_transceiver_update (Transceiver::TransceiverState const&
   update_dynamic_property (ui->readFreq, "state", "ok");
   ui->readFreq->setEnabled (false);
   ui->readFreq->setText (s.split () ? "S" : "");
+  updateBandModeBar ();
 }
 
 void MainWindow::handle_transceiver_failure (QString const& reason)
@@ -11789,6 +11786,7 @@ void MainWindow::handle_transceiver_failure (QString const& reason)
   ui->readFreq->setEnabled (true);
   if (m_zdebug) log("on_stopTxButton_clicked: handle_transceiver_failure");
   on_stopTxButton_clicked ();
+  updateBandModeBar ();
   rigFailure (reason);
 }
 

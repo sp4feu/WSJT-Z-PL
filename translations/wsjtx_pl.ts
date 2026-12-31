@@ -6018,8 +6018,8 @@ Sprawdź antenę</translation>
         <translation>Belka pasm</translation>
     </message>
     <message>
-        <source>Operating mode</source>
-        <translation>Tryb pracy</translation>
+        <source>CAT connection</source>
+        <translation>Połączenie CAT</translation>
     </message>
     <message>
         <source>Switch to the %1 band</source>
