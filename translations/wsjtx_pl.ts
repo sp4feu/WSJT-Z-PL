@@ -6025,6 +6025,97 @@ Sprawdź antenę</translation>
         <source>Switch to the %1 band</source>
         <translation>Przełącz na pasmo %1</translation>
     </message>
+    <message>
+        <source>DX Cluster</source>
+        <translation>DX Cluster</translation>
+    </message>
+</context>
+<context>
+    <name>DxClusterWindow</name>
+    <message>
+        <source>DX Cluster</source>
+        <translation>DX Cluster</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Odśwież</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Serwer</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Czas</translation>
+    </message>
+    <message>
+        <source>Frequency</source>
+        <translation>Częstotliwość</translation>
+    </message>
+    <message>
+        <source>Callsign</source>
+        <translation>Znak</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>Komentarz</translation>
+    </message>
+    <message>
+        <source>Spotter</source>
+        <translation>Spotter</translation>
+    </message>
+    <message>
+        <source>Click a spot to tune the radio to that frequency.</source>
+        <translation>Kliknij spot, aby dostroić radio do tej częstotliwości.</translation>
+    </message>
+    <message>
+        <source>Host %1, port %2</source>
+        <translation>Host %1, port %2</translation>
+    </message>
+    <message>
+        <source>DX Cluster is off.</source>
+        <translation>DX Cluster jest wyłączony.</translation>
+    </message>
+    <message>
+        <source>Connecting to %1 port %2...</source>
+        <translation>Łączenie z %1, port %2...</translation>
+    </message>
+    <message>
+        <source>Could not read spots from %1 port %2: %3</source>
+        <translation>Nie można odczytać spotów z %1, port %2: %3</translation>
+    </message>
+    <message>
+        <source>DX Summit returned spots that could not be read.</source>
+        <translation>DX Summit zwrócił spoty, których nie można odczytać.</translation>
+    </message>
+    <message>
+        <source>Connected to %1 port %2. Showing %3 of %4 spots.</source>
+        <translation>Połączono z %1, port %2. Pokazano %3 z %4 spotów.</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Pokaż</translation>
+    </message>
+    <message>
+        <source>CW</source>
+        <translation>CW</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Fonia</translation>
+    </message>
+    <message>
+        <source>Digi</source>
+        <translation>Digi</translation>
+    </message>
+    <message>
+        <source>Connected to %1 port %2. Waiting for the login prompt.</source>
+        <translation>Połączono z %1, port %2. Oczekiwanie na zgłoszenie logowania.</translation>
+    </message>
+    <message>
+        <source>Set the station callsign before connecting to %1 port %2.</source>
+        <translation>Ustaw znak stacji przed połączeniem z %1, port %2.</translation>
+    </message>
 </context>
 <context>
     <name>MessageAveraging</name>

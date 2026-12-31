@@ -47,6 +47,7 @@
 #include "astro.h"
 #include "MessageBox.hpp"
 #include "Network/NetworkAccessManager.hpp"
+#include "widgets/DxClusterWindow.hpp"
 
 #define NUM_JT4_SYMBOLS 206                //(72+31)*2, embedded sync
 #define NUM_JT65_SYMBOLS 126               //63 data + 63 sync
@@ -158,6 +159,7 @@ public slots:
   void setFreq4(int rxFreq, int txFreq);
   void msgAvgDecode2();
   void fastPick(int x0, int x1, int y);
+  void tuneToDxFrequency (double frequency_khz);
 
 private:
   void change_layout (std::size_t) override;
@@ -843,6 +845,8 @@ private:
   QLabel last_tx_label;
   QToolBar * m_bandModeBar {nullptr};
   QAction * m_bandBarAction {nullptr};
+  QAction * m_dxClusterAction {nullptr};
+  DxClusterWindow * m_dxClusterWindow {nullptr};
   QLabel * m_modeBox {nullptr};
   QPushButton * m_bandBarFt8 {nullptr};
   QPushButton * m_bandBarFt4 {nullptr};
@@ -1132,6 +1136,8 @@ private:
   void remove_child_from_event_filter (QObject *);
   void setup_status_bar (bool vhf);
   void setupBandModeBar ();
+  void setupDxCluster ();
+  void setDxClusterVisible (bool visible);
   void updateBandModeBar ();
   void selectBandFromBar (QString const& band);
   QString bandModeBoxText () const;
