@@ -1,6 +1,7 @@
 #include "DXStationMap.h"
 #include <QPainter>
 #include <QPainterPath>
+#include <QVector>
 #include <QMouseEvent>
 #include <QFontMetrics>
 #include <QToolTip>
@@ -138,6 +139,14 @@ DXStationMap::DXStationMap(QWidget *parent)
     m_animTimer->setInterval(500);
     connect(m_animTimer, &QTimer::timeout, this, [this]{ ++m_animFrame; update(); });
     m_animTimer->start();
+
+    // Move the current-QSO arrow along the arc while the T/R sequence runs.
+    m_qsoTimer = new QTimer(this);
+    m_qsoTimer->setInterval(80);
+    connect(m_qsoTimer, &QTimer::timeout, this, [this]{
+        if (!m_qsoCall.isEmpty()) update();
+    });
+    m_qsoTimer->start();
 
     // Ticker timer — refreshes the footer age and rate without involving MainWindow.
     m_tickerTimer = new QTimer(this);
@@ -625,7 +634,43 @@ void DXStationMap::setTransmitting(bool transmitting)
 {
     if (m_transmitting == transmitting) return;
     m_transmitting = transmitting;
+    if (m_transmitting) {
+        m_txStartedMs = QDateTime::currentMSecsSinceEpoch();
+        m_txSlot = sequenceSlot();
+    }
     update();
+}
+
+void DXStationMap::setSequencePeriod(double trPeriodSec, double txLengthSec)
+{
+    if (trPeriodSec > 0.5) m_trPeriodSec = trPeriodSec;
+    if (txLengthSec > 0.2) m_txLengthSec = txLengthSec;
+}
+
+qint64 DXStationMap::sequenceSlot() const
+{
+    const double period = m_trPeriodSec > 0.5 ? m_trPeriodSec : 15.0;
+    const double nowSec = QDateTime::currentMSecsSinceEpoch() / 1000.0;
+    return qint64(std::floor(nowSec / period));
+}
+
+double DXStationMap::qsoArrowProgress(bool &holdingArrival) const
+{
+    holdingArrival = false;
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (m_transmitting) {
+        const double elapsed = qMax<qint64>(0, nowMs - m_txStartedMs) / 1000.0;
+        const double length = m_txLengthSec > 0.2 ? m_txLengthSec : 12.64;
+        return qBound(0.0, elapsed / length, 1.0);
+    }
+    // After our transmission, keep the arrow at the correspondent until the receive slot starts.
+    if (m_txSlot >= 0 && sequenceSlot() == m_txSlot) {
+        holdingArrival = true;
+        return 1.0;
+    }
+    const double period = m_trPeriodSec > 0.5 ? m_trPeriodSec : 15.0;
+    const double into = std::fmod(nowMs / 1000.0, period);
+    return qBound(0.0, into / period, 1.0);
 }
 
 void DXStationMap::dropExpiredTraffic()
@@ -722,9 +767,10 @@ void DXStationMap::drawArc(QPainter &p,double lat1,double lon1,double lat2,doubl
 }
 
 void DXStationMap::drawTrafficArc(QPainter &p, double lat1, double lon1, double lat2, double lon2,
-                                  QColor color, qreal width) const
+                                  QColor color, qreal width, double arrowProgress) const
 {
     QPainterPath path;
+    QVector<QPointF> pts;
     bool first = true;
     for (int i = 0; i <= 60; ++i) {
         const double t = double(i) / 60;
@@ -737,6 +783,7 @@ void DXStationMap::drawTrafficArc(QPainter &p, double lat1, double lon1, double 
         const double z = A * sin(lat1 * DEG) + B * sin(lat2 * DEG);
         const double la = atan2(z, sqrt(x * x + y * y)) / DEG, lo = atan2(y, x) / DEG;
         const QPointF pt = project(lo, la);
+        pts.append(pt);
         if (first) { path.moveTo(pt); first = false; } else { path.lineTo(pt); }
     }
     QPen pen(color, width, Qt::DashLine);
@@ -746,6 +793,52 @@ void DXStationMap::drawTrafficArc(QPainter &p, double lat1, double lon1, double 
     p.setPen(pen);
     p.setBrush(Qt::NoBrush);
     p.drawPath(path);
+
+    // Arrow travels along the line with the TX or RX sequence.
+    if (arrowProgress < 0.0 || pts.size() < 2) return;
+
+    const double wrapLimit = qMax(40.0, this->width() * 0.45);
+    double total = 0.0;
+    for (int i = 1; i < pts.size(); ++i) {
+        const double seg = hypot(pts[i].x() - pts[i - 1].x(), pts[i].y() - pts[i - 1].y());
+        if (seg < wrapLimit) total += seg;
+    }
+    if (total < 16.0) return;
+
+    const double target = total * qBound(0.04, arrowProgress, 0.96);
+    double walked = 0.0;
+    QPointF tip = pts.last();
+    QPointF from = pts.first();
+    QPointF ahead = pts.last();
+    for (int i = 1; i < pts.size(); ++i) {
+        const QPointF a = pts[i - 1];
+        const QPointF b = pts[i];
+        const double seg = hypot(b.x() - a.x(), b.y() - a.y());
+        if (seg >= wrapLimit || seg < 0.5) continue;
+        if (walked + seg >= target) {
+            const double u = (target - walked) / seg;
+            tip = QPointF(a.x() + (b.x() - a.x()) * u, a.y() + (b.y() - a.y()) * u);
+            from = a;
+            ahead = b;
+            break;
+        }
+        walked += seg;
+    }
+
+    QPointF dir = ahead - from;
+    if (hypot(dir.x(), dir.y()) < 1.0) dir = tip - from;
+    const double dirLen = hypot(dir.x(), dir.y());
+    if (dirLen < 1.0) return;
+    dir /= dirLen;
+    const QPointF n(-dir.y(), dir.x());
+    const double arrow = 12.0;
+    QPolygonF head;
+    head << tip
+         << (tip - dir * arrow + n * arrow * 0.48)
+         << (tip - dir * arrow - n * arrow * 0.48);
+    p.setPen(Qt::NoPen);
+    p.setBrush(color);
+    p.drawPolygon(head);
 }
 
 // Day/night terminator ("greyline"). Approximate solar position — good
@@ -952,15 +1045,19 @@ void DXStationMap::paintEvent(QPaintEvent *)
         }
     }
 
-    // Current QSO: gold ring target, and while transmitting an arc from the home grid.
+    // Current QSO: gold ring, and a directed line between home and the correspondent.
+    // TX: red arrow travels from home toward the DX station.
+    // RX: green arrow travels from the DX station toward home.
     if (!m_qsoCall.isEmpty()) {
         const QString qsoGrid = gridForCall(m_qsoCall);
         double qsoLat = 0, qsoLon = 0;
         if (gridToLatLon(qsoGrid, qsoLat, qsoLon) && m_homeGrid.length() >= 4) {
-            if (m_transmitting) {
-                drawTrafficArc(p, m_homeLat, m_homeLon, qsoLat, qsoLon, QColor(255, 70, 70), 3.0);
+            bool holdingArrival = false;
+            const double progress = qsoArrowProgress(holdingArrival);
+            if (m_transmitting || holdingArrival) {
+                drawTrafficArc(p, m_homeLat, m_homeLon, qsoLat, qsoLon, QColor(255, 70, 70), 3.0, progress);
             } else {
-                drawTrafficArc(p, m_homeLat, m_homeLon, qsoLat, qsoLon, QColor(255, 210, 70), 2.2);
+                drawTrafficArc(p, qsoLat, qsoLon, m_homeLat, m_homeLon, QColor(40, 200, 70), 2.6, progress);
             }
         }
     }

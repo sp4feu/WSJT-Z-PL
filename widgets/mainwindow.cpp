@@ -8201,6 +8201,10 @@ void MainWindow::syncStationMapQso ()
   m_dxStationMap->setHomeGrid (m_config.my_grid ());
   m_dxStationMap->setCurrentQso (m_hisCall, m_hisGrid);
   m_dxStationMap->setTransmitting (m_transmitting && !m_hisCall.isEmpty ());
+  double txLength = 12.64;                 // FT8: 79 × 0.160 s
+  if (m_mode == "FT4") txLength = 5.04;    // FT4: 105 × 0.048 s
+  else if (m_mode == "FT2") txLength = 2.52; // FT2: half of FT4
+  m_dxStationMap->setSequencePeriod (m_TRperiod, txLength);
 }
 
 void MainWindow::plotDecodeOnStationMap (DecodedText const& dt)

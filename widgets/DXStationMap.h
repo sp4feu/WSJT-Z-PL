@@ -54,6 +54,8 @@ public:
                      int snr, int freqHz, bool isCQ, QString const& mode = QString());
     void setCurrentQso(QString const& call, QString const& grid);
     void setTransmitting(bool transmitting);
+    // T/R period and on-air length of one transmission, in seconds.
+    void setSequencePeriod(double trPeriodSec, double txLengthSec);
     // DXCC/CQ-zone/ITU-zone/continent come from the local country-file lookup
     // (m_logBook), not QRZ.com — mainwindow pushes it in here so this panel is
     // the single place all call info is shown (was previously duplicated in
@@ -94,7 +96,10 @@ private:
     double  bearingDeg(double, double, double, double) const;
     void    drawGridSquare(QPainter &, QString const&, QColor, QColor, int) const;
     void    drawArc(QPainter &, double, double, double, double) const;
-    void    drawTrafficArc(QPainter &, double, double, double, double, QColor, qreal) const;
+    void    drawTrafficArc(QPainter &, double, double, double, double, QColor, qreal,
+                           double arrowProgress = -1.0) const;
+    double  qsoArrowProgress(bool &holdingArrival) const;
+    qint64  sequenceSlot() const;
     QString cleanCall(QString call) const;
     bool    callIsMe(QString const& call) const;
     QString gridForCall(QString const& call) const;
@@ -136,6 +141,10 @@ private:
     QString   m_qsoGrid;
     bool      m_transmitting = false;
     bool      m_showLinks = true;
+    double    m_trPeriodSec = 15.0;
+    double    m_txLengthSec = 12.64;
+    qint64    m_txStartedMs = 0;
+    qint64    m_txSlot = -1;
     int       m_currentPeriod = 0;
     QPixmap   m_worldMap;
     QPixmap   m_iaruMap;
@@ -156,6 +165,7 @@ private:
 
     // ── Animation / ticker ─────────────────────────────────────────────────
     QTimer *m_animTimer = nullptr;
+    QTimer *m_qsoTimer = nullptr;
     QTimer *m_tickerTimer = nullptr;
     int     m_animFrame = 0;           // increments every 500ms
     double  m_tickerOffset = 0.0;      // smooth animation position for the bottom ticker
