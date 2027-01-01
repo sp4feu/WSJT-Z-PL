@@ -1012,6 +1012,14 @@ Przywrócona wersja Hamlib zostanie użyta po ponownym uruchomieniu</translation
         <translation>Pokaż mapę IARU</translation>
     </message>
     <message>
+        <source>Hide who is calling whom</source>
+        <translation>Ukryj kto do kogo</translation>
+    </message>
+    <message>
+        <source>Show who is calling whom</source>
+        <translation>Pokaż kto do kogo</translation>
+    </message>
+    <message>
         <location line="+5"/>
         <source>Larger Font Ticker</source>
         <translation>Większa czcionka paska</translation>
