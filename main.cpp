@@ -16,6 +16,7 @@
 #include <QTranslator>
 #include <QRegularExpression>
 #include <QObject>
+#include <QCoreApplication>
 #include <QSettings>
 #include <QSysInfo>
 #include <QDir>
@@ -148,6 +149,27 @@ int main(int argc, char *argv[])
       a.setApplicationName ("WSJT-X");
       a.setApplicationVersion (version ());
 
+      // Load translations before command-line option text is built, so --help
+      // follows --language or the system locale. A later L10nLoader reloads
+      // the same catalogs for the running UI.
+      QString early_language;
+      QStringList const raw_args = a.arguments ();
+      for (int i = 1; i < raw_args.size (); ++i)
+        {
+          QString const& arg = raw_args.at (i);
+          if ((arg == "-l" || arg == "--language" || arg == "-language") && i + 1 < raw_args.size ())
+            {
+              early_language = raw_args.at (i + 1);
+              break;
+            }
+          if (arg.startsWith ("--language="))
+            {
+              early_language = arg.mid (QString {"--language="}.size ());
+              break;
+            }
+        }
+      L10nLoader startup_l10n {&a, locale, early_language};
+
       QCommandLineParser parser;
       parser.setApplicationDescription ("\n" PROJECT_DESCRIPTION);
       auto help_option = parser.addHelpOption ();
@@ -155,41 +177,43 @@ int main(int argc, char *argv[])
 
       // support for multiple instances running from a single installation
       QCommandLineOption rig_option (QStringList {} << "r" << "rig-name"
-                                     , "Where <rig-name> is for multi-instance support."
+                                     , QCoreApplication::translate ("main", "Where <rig-name> is for multi-instance support.")
                                      , "rig-name");
       parser.addOption (rig_option);
 
       // support for start up configuration
       QCommandLineOption cfg_option (QStringList {} << "c" << "config"
-                                     , "Where <configuration> is an existing one."
+                                     , QCoreApplication::translate ("main", "Where <configuration> is an existing one.")
                                      , "configuration");
       parser.addOption (cfg_option);
 
       // support for UI language override (useful on Windows)
       QCommandLineOption lang_option (QStringList {} << "l" << "language"
-                                     , "Where <language> is <lang-code>[-<country-code>]."
+                                     , QCoreApplication::translate ("main", "Where <language> is <lang-code>[-<country-code>].")
                                      , "language");
       parser.addOption (lang_option);
 
       QCommandLineOption test_option (QStringList {} << "test-mode"
-                                      , "Writable files in test location.  Use with caution, for testing only.");
+                                      , QCoreApplication::translate ("main", "Writable files in test location.  Use with caution, for testing only."));
       parser.addOption (test_option);
 
       if (!parser.parse (a.arguments ()))
         {
-          MessageBox::critical_message (nullptr, "Command line error", parser.errorText ());
+          L10nLoader early_l10n {&a, locale, parser.value (lang_option)};
+          MessageBox::critical_message (nullptr, QCoreApplication::translate ("main", "Command line error"), parser.errorText ());
           return -1;
         }
       else
         {
+          L10nLoader help_l10n {&a, locale, parser.value (lang_option)};
           if (parser.isSet (help_option))
             {
-              MessageBox::information_message (nullptr, "Command line help", parser.helpText ());
+              MessageBox::information_message (nullptr, QCoreApplication::translate ("main", "Command line help"), parser.helpText ());
               return 0;
             }
           else if (parser.isSet (version_option))
             {
-              MessageBox::information_message (nullptr, "Application version", a.applicationVersion ());
+              MessageBox::information_message (nullptr, QCoreApplication::translate ("main", "Application version"), a.applicationVersion ());
               return 0;
             }
         }
@@ -229,6 +253,9 @@ int main(int argc, char *argv[])
       QDir temp_dir {QStandardPaths::writableLocation (QStandardPaths::TempLocation)};
       Q_ASSERT (temp_dir.exists ()); // sanity check
 
+      // load UI translations before the first user-visible dialogs
+      L10nLoader l10n {&a, locale, parser.value (lang_option)};
+
       // disallow multiple instances with same instance key
       QLockFile instance_lock {temp_dir.absoluteFilePath (a.applicationName () + ".lock")};
       instance_lock.setStaleLockTime (0);
@@ -237,8 +264,8 @@ int main(int argc, char *argv[])
           if (QLockFile::LockFailedError == instance_lock.error ())
             {
               auto button = MessageBox::query_message (nullptr
-                                                       , "Another instance may be running"
-                                                       , "try to remove stale lock file?"
+                                                       , QCoreApplication::translate ("main", "Another instance may be running")
+                                                       , QCoreApplication::translate ("main", "try to remove stale lock file?")
                                                        , QString {}
                                                        , MessageBox::Yes | MessageBox::Retry | MessageBox::No
                                                        , MessageBox::Yes);
@@ -252,17 +279,14 @@ int main(int argc, char *argv[])
                   break;
 
                 default:
-                  throw std::runtime_error {"Multiple instances must have unique rig names"};
+                  throw std::runtime_error {QCoreApplication::translate ("main", "Multiple instances must have unique rig names").toStdString ()};
                 }
             }
           else
             {
-              throw std::runtime_error {"Failed to access lock file"};
+              throw std::runtime_error {QCoreApplication::translate ("main", "Failed to access lock file").toStdString ()};
             }
         }
-
-      // load UI translations
-      L10nLoader l10n {&a, locale, parser.value (lang_option)};
 
       // Create a unique writeable temporary directory in a suitable location
       bool temp_ok {false};
@@ -491,12 +515,12 @@ int main(int argc, char *argv[])
     }
   catch (std::exception const& e)
     {
-      MessageBox::critical_message (nullptr, "Fatal error", e.what ());
+      MessageBox::critical_message (nullptr, QCoreApplication::translate ("main", "Fatal error"), e.what ());
       std::cerr << "Error: " << e.what () << '\n';
     }
   catch (...)
     {
-      MessageBox::critical_message (nullptr, "Unexpected fatal error");
+      MessageBox::critical_message (nullptr, QCoreApplication::translate ("main", "Unexpected fatal error"));
       std::cerr << "Unexpected fatal error\n";
       throw;			// hoping the runtime might tell us more about the exception
     }

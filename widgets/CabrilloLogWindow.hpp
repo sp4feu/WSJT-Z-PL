@@ -12,6 +12,8 @@ class QSqlTableModel;
 class CabrilloLogWindow final
   : public AbstractLogWindow
 {
+  Q_OBJECT
+
 public:
   explicit CabrilloLogWindow (QSettings *, Configuration const *, QSqlTableModel * cabrillo_log_model
                               , QWidget * parent = nullptr);

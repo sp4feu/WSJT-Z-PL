@@ -33,7 +33,7 @@ static bool isProceduralGrid(QString const& grid)
 DXStationMap::DXStationMap(QWidget *parent)
     : QWidget(parent)
 {
-    setWindowTitle("Station Map");
+    setWindowTitle(tr("Station Map"));
     setMinimumSize(280, 260);
     setMouseTracking(true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -71,21 +71,21 @@ DXStationMap::DXStationMap(QWidget *parent)
     m_menuBtn->move(2, 2);
     connect(m_menuBtn, &QPushButton::clicked, this, [this]() {
         QMenu m;
-        m.addAction(m_showGrid ? "Hide Grid" : "Show Grid", [this]() {
+        m.addAction(m_showGrid ? tr("Hide Grid") : tr("Show Grid"), [this]() {
             m_showGrid = !m_showGrid;
             update();
         });
-        m.addAction(m_showGreyline ? "Hide Daylight" : "Show Daylight", [this]() {
+        m.addAction(m_showGreyline ? tr("Hide Daylight") : tr("Show Daylight"), [this]() {
             m_showGreyline = !m_showGreyline;
             update();
         });
         m.addSeparator();
-        m.addAction(m_useIaruMap ? "Show World Map" : "Show IARU Map", [this]() {
+        m.addAction(m_useIaruMap ? tr("Show World Map") : tr("Show IARU Map"), [this]() {
             m_useIaruMap = !m_useIaruMap;
             update();
         });
         m.addSeparator();
-        m.addAction(m_largeTickerFont ? "Larger Font Ticker" : "Default Font Ticker", [this]() {
+        m.addAction(m_largeTickerFont ? tr("Larger Font Ticker") : tr("Default Font Ticker"), [this]() {
             m_largeTickerFont = !m_largeTickerFont;
             update();
         });
@@ -93,7 +93,7 @@ DXStationMap::DXStationMap(QWidget *parent)
     });
 
     // ── Clear button ─────────────────────────────────────────────────────────
-    m_clearBtn = new QPushButton(QString(QChar(0x2715)) + " Clear", this);
+    m_clearBtn = new QPushButton(QString(QChar(0x2715)) + " " + tr("Clear"), this);
     m_clearBtn->setFixedSize(62, 20);
     m_clearBtn->setStyleSheet(
         "QPushButton{background:#0a1828;border:1px solid #1a4060;color:#5090b0;"
@@ -109,7 +109,7 @@ DXStationMap::DXStationMap(QWidget *parent)
         "QPushButton{background:#0a1828;border:1px solid #1a4060;color:#4a8ab0;"
         "font-size:13px;border-radius:3px;}"
         "QPushButton:hover{background:#0d2840;color:#3fb950;}");
-    homeBtn->setToolTip("Reset to world view / centre on home QTH");
+    homeBtn->setToolTip(tr("Reset to world view / centre on home QTH"));
     homeBtn->move(width() - 91, 2);
     connect(homeBtn, &QPushButton::clicked, this, [this, homeBtn](){
         // Reset zoom to world view, centred on home QTH
@@ -240,7 +240,7 @@ void DXStationMap::setTickerStats(int loggedQsoTotal, int loggedQsoToday,
         const double elapsedHours = double(elapsedSeconds) / 3600.0;
         const double qsoPerHour = elapsedHours > 0.0 ? double(m_tickerLogsSinceMidnightUtc) / elapsedHours : 0.0;
         parts << QString("QSO/h %1").arg(qsoPerHour, 0, 'f', 1);
-        parts << QString("Station Runtime %1").arg(formatDuration(elapsedSeconds));
+        parts << tr("Station Runtime %1").arg(formatDuration(elapsedSeconds));
     }
     parts << QString("avg dB %1").arg(averageLoggedDb(), 0, 'f', 1);
     parts << QString("logs %1/%2").arg(m_tickerLogsSinceMidnightUtc).arg(m_tickerLoggedTotal);
@@ -297,7 +297,7 @@ void DXStationMap::refreshStatusMessage()
             unknownCalls << station.call;
         }
     }
-    m_unknownGridMessage = unknownCalls.isEmpty() ? QString() : QString("Waiting for grid: %1").arg(unknownCalls.join(", "));
+    m_unknownGridMessage = unknownCalls.isEmpty() ? QString() : tr("Waiting for grid: %1").arg(unknownCalls.join(", "));
 
     QStringList parts;
     if (!m_unknownGridMessage.isEmpty()) {
@@ -627,19 +627,19 @@ void DXStationMap::showStationTooltip()
     const double brg = bearingDeg(m_homeLat, m_homeLon, m_selLat, m_selLon);
     
     QString text = QString("<b>%1</b><br>").arg(m_selCall.toHtmlEscaped());
-    text += QString("Grid: %1<br>").arg(m_selGrid.isEmpty() ? QString("unknown") : m_selGrid.toHtmlEscaped());
+    text += tr("Grid: %1<br>").arg(m_selGrid.isEmpty() ? tr("unknown") : m_selGrid.toHtmlEscaped());
     text += QString("SNR: %1 dB<br>").arg(m_selSNR);
     
     if (m_distanceInMiles) {
-        text += QString("Dist: %1 mi / %2°<br>")
+        text += tr("Dist: %1 mi / %2°<br>")
                 .arg(int(km*0.621371+0.5)).arg(int(brg+0.5));
     } else {
-        text += QString("Dist: %1 km / %2°<br>")
+        text += tr("Dist: %1 km / %2°<br>")
                 .arg(int(km+0.5)).arg(int(brg+0.5));
     }
     
     if (!m_extraDxcc.isEmpty())      text += QString("DXCC: %1<br>").arg(m_extraDxcc.toHtmlEscaped());
-    if (!m_extraContinent.isEmpty()) text += QString("Cont: %1<br>").arg(m_extraContinent.toHtmlEscaped());
+    if (!m_extraContinent.isEmpty()) text += tr("Cont: %1<br>").arg(m_extraContinent.toHtmlEscaped());
     if (m_extraCqZone > 0)           text += QString("CQ/ITU: %1 / %2").arg(m_extraCqZone).arg(m_extraItuZone);
 
     QToolTip::showText(QCursor::pos(), text, this);

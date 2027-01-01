@@ -502,9 +502,9 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
   m_lastMonitoredFrequency {default_frequency},
   m_toneSpacing {0.},
   m_firstDecode {0},
-  m_optimizingProgress {"Optimizing decoder FFTs for your CPU.\n"
+  m_optimizingProgress {tr ("Optimizing decoder FFTs for your CPU.\n"
       "Please be patient,\n"
-      "this may take a few minutes", QString {}, 0, 1, this},
+      "this may take a few minutes"), QString {}, 0, 1, this},
   m_messageClient {new MessageClient {QApplication::applicationName (),
         version (), revision (),
         m_config.udp_server_name (), m_config.udp_server_port (),
@@ -912,7 +912,7 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
       if (m_pskReporterView) m_pskReporterView->setFont(font);
     });
 
-  setWindowTitle (program_title () + " (WSJT-Z MOD by SQ9FVE " + QStringLiteral (VERSION_Z) + ")");
+  setWindowTitle (program_title () + tr (" (WSJT-Z MOD by SQ9FVE %1)").arg (QStringLiteral (VERSION_Z)));
 
 
   connect(&proc_jt9, &QProcess::readyReadStandardOutput, this, &MainWindow::readFromStdout);
@@ -1130,7 +1130,7 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
   m_dateTimeSentTx3=QDateTime::currentDateTimeUtc();
   // Z
   labAz.setText("");
-  auto t = "UTC   dB   DT Freq    " + tr ("Message");
+  auto t = tr("UTC   dB   DT Freq    ") + tr ("Message");
   ui->lh_decodes_headings_label->setText(t);
   ui->rh_decodes_headings_label->setText(t);
   readSettings();            //Restore user's setup parameters
@@ -1268,7 +1268,7 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
         if (m_rigState.frequency() != 0 && ui->bandComboBox->currentText().compare("OOB", Qt::CaseInsensitive) != 0) {
           Q_EMIT m_config.transceiver_trfrequency(1000.0);
         } else {
-          rigFailure("TCI audio cannot be started as frequency is OOB");
+          rigFailure(tr ("TCI audio cannot be started as frequency is OOB"));
         }
       });
     } else {
@@ -1280,7 +1280,7 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
         if (m_rigState.frequency() != 0 && ui->bandComboBox->currentText().compare("OOB", Qt::CaseInsensitive) != 0) {
           Q_EMIT m_config.transceiver_trfrequency(ui->TxFreqSpinBox->value () - m_XIT);
         } else {
-          rigFailure("TCI audio cannot be started as frequency is OOB");
+          rigFailure(tr ("TCI audio cannot be started as frequency is OOB"));
         }
       });
     } else {
@@ -2136,7 +2136,7 @@ void MainWindow::checkMSK144ContestType()
       if(m_mode=="MSK144" && SpecOp::EU_VHF < m_specOp)
         {
           MessageBox::warning_message (this, tr ("Improper mode"),
-          "Mode will be changed to FT8. MSK144 not available if Fox, Hound, Field Day, FT Roundup, WW Digi. or ARRL Digi contest is selected.");
+          tr ("Mode will be changed to FT8. MSK144 not available if Fox, Hound, Field Day, FT Roundup, WW Digi. or ARRL Digi contest is selected."));
           on_actionFT8_triggered();
         }
     }
@@ -2783,7 +2783,7 @@ void MainWindow::on_actionSettings_triggered()               //Setup Dialog
           if (m_rigState.frequency() != 0 && ui->bandComboBox->currentText().compare("OOB", Qt::CaseInsensitive) != 0) {
             Q_EMIT m_config.transceiver_trfrequency(1000.0);
           } else {
-            rigFailure("TCI audio cannot be started as frequency is OOB");
+            rigFailure(tr ("TCI audio cannot be started as frequency is OOB"));
           }
         } else {
           Q_EMIT transmitFrequency (1000.0);
@@ -2793,7 +2793,7 @@ void MainWindow::on_actionSettings_triggered()               //Setup Dialog
           if (m_rigState.frequency() != 0 && ui->bandComboBox->currentText().compare("OOB", Qt::CaseInsensitive) != 0) {
             Q_EMIT m_config.transceiver_trfrequency(ui->TxFreqSpinBox->value () - m_XIT);
           } else {
-            rigFailure("TCI audio cannot be started as frequency is OOB");
+            rigFailure(tr ("TCI audio cannot be started as frequency is OOB"));
           }
         } else {
           Q_EMIT transmitFrequency (ui->TxFreqSpinBox->value() - m_XIT);
@@ -2840,12 +2840,12 @@ void MainWindow::on_actionSettings_triggered()               //Setup Dialog
     chkFT4();
     if(SpecOp::EU_VHF==m_specOp and m_config.my_grid().size()<6) {
       MessageBox::information_message (this,
-          "EU VHF Contest messages require a 6-character locator.");
+          tr("EU VHF Contest messages require a 6-character locator."));
     }
     if((m_specOp==SpecOp::FOX or m_specOp==SpecOp::HOUND) and
        m_mode!="FT8") {
       MessageBox::information_message (this,
-          "Fox-and-Hound operation is available only in FT8 mode.\nGo back and change your selection.");
+          tr("Fox-and-Hound operation is available only in FT8 mode.\nGo back and change your selection."));
     }
     ui->labDXped->setVisible(SpecOp::NONE != m_specOp);
     if ((!verified && ui->labDXped->isVisible()) or ui->labDXped->text()!="Super Hound")
@@ -2896,7 +2896,7 @@ void MainWindow::monitor (bool state)
         if (m_rigState.frequency() != 0 && ui->bandComboBox->currentText().compare("OOB", Qt::CaseInsensitive) != 0) {
           Q_EMIT m_config.transceiver_audio(true);
         } else {
-          rigFailure("TCI audio cannot be started as frequency is OOB");
+          rigFailure(tr ("TCI audio cannot be started as frequency is OOB"));
         }
       } else {
         Q_EMIT resumeAudioInputStream ();
@@ -2907,7 +2907,7 @@ void MainWindow::monitor (bool state)
       if (m_rigState.frequency() != 0 && ui->bandComboBox->currentText().compare("OOB", Qt::CaseInsensitive) != 0) {
         Q_EMIT m_config.transceiver_audio(false);
       } else {
-        rigFailure("TCI audio cannot be stopped as frequency is OOB");
+        rigFailure(tr ("TCI audio cannot be stopped as frequency is OOB"));
       }
     } else {
       Q_EMIT suspendAudioInputStream ();
@@ -3993,13 +3993,13 @@ void MainWindow::on_actionSolve_FreqCal_triggered()
   double a,b,rms,sigmaa,sigmab;
   calibrate_(data_dir.constData(), &iz, &a, &b, &rms, &sigmaa, &sigmab, &irc, (FCL)data_dir.size());
   QString t2;
-  if(irc==-1) t2="Cannot open " + data_dir + "/fmt.all";
-  if(irc==-2) t2="Cannot open " + data_dir + "/fcal2.out";
-  if(irc==-3) t2="Insufficient data in fmt.all";
+  if(irc==-1) t2=tr("Cannot open %1/fmt.all").arg(QString::fromLocal8Bit(data_dir.constData()));
+  if(irc==-2) t2=tr("Cannot open %1/fcal2.out").arg(QString::fromLocal8Bit(data_dir.constData()));
+  if(irc==-3) t2=tr("Insufficient data in fmt.all");
   if(irc==-4) t2 = tr ("Invalid data in fmt.all at line %1").arg (iz);
-  if(irc>0 or rms>1.0) t2="Check fmt.all for possible bad data.";
+  if(irc>0 or rms>1.0) t2=tr("Check fmt.all for possible bad data.");
   if (irc < 0 || irc > 0 || rms > 1.) {
-    MessageBox::warning_message (this, "Calibration Error", t2);
+    MessageBox::warning_message (this, tr("Calibration Error"), t2);
   }
   else if (MessageBox::Apply == MessageBox::query_message (this
                                                            , tr ("Good Calibration Solution")
@@ -4229,8 +4229,8 @@ void MainWindow::on_actionActiveStations_triggered()
 void MainWindow::update_tx5(const QString &qsy_text)
 {
   if (m_hisCall == "") {
-    MessageBox::warning_message(this, "WSJT-Z",
-                                "There must be a callsign in the\n DX Call Box to send QSY Request");
+    MessageBox::warning_message(this, tr("WSJT-Z"),
+                                tr("There must be a callsign in the\n DX Call Box to send QSY Request"));
   } else {
     QString text = qsy_text;
     ui->tx6->setText(text.replace("$DX", m_hisCall));
@@ -7305,10 +7305,10 @@ void MainWindow::guiUpdate()
         setTxStatusStyle("QLabel{color: #000000; background-color: #ffff33}");
       }
       if(m_tune) {
-        tx_status_label.setText("Tx: TUNE");
+        tx_status_label.setText(tr("Tx: TUNE"));
       } else {
         if(m_mode=="Echo") {
-          tx_status_label.setText("Tx: ECHO");
+          tx_status_label.setText(tr("Tx: ECHO"));
         } else {
           s[40]=0;
           QString t{QString::fromLatin1(s)};
@@ -7744,7 +7744,7 @@ void MainWindow::doubleClickOnCall(Qt::KeyboardModifiers modifiers)
   QTextCursor cursor;
   if(m_mode=="FST4W") {
     MessageBox::information_message (this,
-        "Double-click not available for FST4W mode");
+        tr("Double-click not available for FST4W mode"));
     return;
   }
   if(m_decodedText2) {
@@ -9633,7 +9633,7 @@ void MainWindow::on_actionFT2_triggered()
   ui->cbAutoSeq->setChecked(true);
   m_fastGraph->hide();
   m_wideGraph->show();
-  ui->rh_decodes_headings_label->setText("  UTC   dB   DT Freq    " + tr ("Message"));
+  ui->rh_decodes_headings_label->setText(tr("  UTC   dB   DT Freq    ") + tr ("Message"));
   m_wideGraph->setPeriod(m_TRperiod,m_nsps);
   if (m_tci_audio && ui->bandComboBox->currentText()!="OOB")
     Q_EMIT m_config.transceiver_period(m_TRperiod);
@@ -9643,7 +9643,7 @@ void MainWindow::on_actionFT2_triggered()
   }
   ui->rh_decodes_title_label->setText(tr ("Rx Frequency"));
   updateBandActivityTitleLabel();
-  ui->lh_decodes_headings_label->setText( "  UTC   dB   DT Freq    " + tr ("Message"));
+  ui->lh_decodes_headings_label->setText( tr("  UTC   dB   DT Freq    ") + tr ("Message"));
   displayWidgets(nWidgets("11101000010011100001000000011000100000"));
   ui->txrb2->setEnabled(true);
   ui->txrb4->setEnabled(true);
@@ -9690,7 +9690,7 @@ void MainWindow::on_actionFT4_triggered()
   ui->cbAutoSeq->setChecked(true);
   m_fastGraph->hide();
   m_wideGraph->show();
-  ui->rh_decodes_headings_label->setText("  UTC   dB   DT Freq    " + tr ("Message"));
+  ui->rh_decodes_headings_label->setText(tr("  UTC   dB   DT Freq    ") + tr ("Message"));
   m_wideGraph->setPeriod(m_TRperiod,m_nsps);
   if (m_tci_audio && ui->bandComboBox->currentText()!="OOB")
     Q_EMIT m_config.transceiver_period(m_TRperiod);
@@ -9700,7 +9700,7 @@ void MainWindow::on_actionFT4_triggered()
   }
   ui->rh_decodes_title_label->setText(tr ("Rx Frequency"));
   updateBandActivityTitleLabel();
-  ui->lh_decodes_headings_label->setText( "  UTC   dB   DT Freq    " + tr ("Message"));
+  ui->lh_decodes_headings_label->setText( tr("  UTC   dB   DT Freq    ") + tr ("Message"));
 //                         01234567890123456789012345678901234567
   displayWidgets(nWidgets("11101000010011100001000000011000100000"));
   ui->txrb2->setEnabled(true);
@@ -9743,7 +9743,7 @@ void MainWindow::on_actionFT8_triggered()
   ui->sbFtol->setValue (m_settings->value ("Ftol_SF", 50).toInt()); // restore last used Ftol parameter
   m_fastGraph->hide();
   m_wideGraph->show();
-  ui->rh_decodes_headings_label->setText("  UTC   dB   DT Freq    " + tr ("Message"));
+  ui->rh_decodes_headings_label->setText(tr("  UTC   dB   DT Freq    ") + tr ("Message"));
   m_wideGraph->setPeriod(m_TRperiod,m_nsps);
   if (m_tci_audio && ui->bandComboBox->currentText()!="OOB")
     Q_EMIT m_config.transceiver_period(m_TRperiod);
@@ -9754,10 +9754,10 @@ void MainWindow::on_actionFT8_triggered()
   ui->rh_decodes_title_label->setText(tr ("Rx Frequency"));
   if(SpecOp::FOX==m_specOp) {
     ui->lh_decodes_title_label->setText(tr ("Stations calling DXpedition %1").arg (m_config.my_callsign()));
-    ui->lh_decodes_headings_label->setText( "Call         Grid   dB  Freq   Dist Age Cont Score");
+    ui->lh_decodes_headings_label->setText(tr("Call         Grid   dB  Freq   Dist Age Cont Score"));
   } else {
     updateBandActivityTitleLabel();
-    ui->lh_decodes_headings_label->setText( "  UTC   dB   DT Freq    " + tr ("Message"));
+    ui->lh_decodes_headings_label->setText( tr("  UTC   dB   DT Freq    ") + tr ("Message"));
   }
 //                         01234567890123456789012345678901234567
   displayWidgets(nWidgets("11101000010011100001000010011000100000"));
@@ -9862,9 +9862,9 @@ void MainWindow::on_actionFT8_triggered()
   if((SpecOp::FOX==m_specOp or SpecOp::HOUND==m_specOp) and !m_config.superFox() and !m_config.split_mode() and !m_bWarnedSplit) {
     QString errorMsg;
     MessageBox::critical_message (this,
-       "Operation in FT8 DXpedition mode normally requires\n"
+       tr("Operation in FT8 DXpedition mode normally requires\n"
        " *Split* rig control (either *Rig* or *Fake It* on\n"
-       "the *Settings | Radio* tab.)", errorMsg);
+       "the *Settings | Radio* tab.)"), errorMsg);
     m_bWarnedSplit=true;
   }
   if (ui->labDXped->isVisible()) ui->labDXped->setStyleSheet("QLabel {background-color: red; color: white;}");
@@ -9908,8 +9908,8 @@ void MainWindow::on_actionJT4_triggered()
   m_bFast9=false;
   setup_status_bar (bVHF);
   ui->sbSubmode->setMaximum(6);
-  ui->lh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
-  ui->rh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
+  ui->lh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
+  ui->rh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
   if(bVHF) {
     // restore last used parameters
     ui->sbFtol->setValue (m_settings->value ("Ftol_JT4", 50).toInt());
@@ -9982,15 +9982,15 @@ void MainWindow::on_actionJT9_triggered()
     m_fastGraph->showNormal();
     ui->TxFreqSpinBox->setValue(700);
     ui->RxFreqSpinBox->setValue(700);
-    ui->lh_decodes_headings_label->setText("  UTC   dB    T Freq    " + tr ("Message"));
-    ui->rh_decodes_headings_label->setText("  UTC   dB    T Freq    " + tr ("Message"));
+    ui->lh_decodes_headings_label->setText(tr("  UTC   dB    T Freq    ") + tr ("Message"));
+    ui->rh_decodes_headings_label->setText(tr("  UTC   dB    T Freq    ") + tr ("Message"));
   } else {
     ui->cbAutoSeq->setChecked(false);
     if (m_mode != "FST4")
       {
         m_TRperiod=60.0;
-        ui->lh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
-        ui->rh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
+        ui->lh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
+        ui->rh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
       }
   }
   m_wideGraph->setPeriod(m_TRperiod,m_nsps);
@@ -10126,8 +10126,8 @@ void MainWindow::on_actionQ65_triggered()
   switch_mode (Modes::Q65);
 //                         01234567890123456789012345678901234567
   displayWidgets(nWidgets("11111101011011010011100000010000000011"));
-  ui->lh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
-  ui->rh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
+  ui->lh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
+  ui->rh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
 
   m_specOp=m_config.special_op_id();
   if(m_specOp!=SpecOp::NONE and m_specOp!=SpecOp::FOX and m_specOp!=SpecOp::HOUND) {
@@ -10173,7 +10173,7 @@ void MainWindow::on_actionMSK144_triggered()
 // Make sure that MSK144 is not checked.
     ui->actionMSK144->setChecked(false);
     MessageBox::warning_message (this, tr ("Improper mode"),
-       "MSK144 not available if Fox, Hound, Field Day, FT Roundup, WW Digi. or ARRL Digi contest is selected.");
+       tr ("MSK144 not available if Fox, Hound, Field Day, FT Roundup, WW Digi. or ARRL Digi contest is selected."));
     return;
   }
   m_mode="MSK144";
@@ -10214,8 +10214,8 @@ void MainWindow::on_actionMSK144_triggered()
   ui->RxFreqSpinBox->setMinimum(1400);
   ui->RxFreqSpinBox->setMaximum(1600);
   ui->RxFreqSpinBox->setSingleStep(10);
-  ui->lh_decodes_headings_label->setText("  UTC   dB    T Freq    " + tr ("Message"));
-  ui->rh_decodes_headings_label->setText("  UTC   dB    T Freq    " + tr ("Message"));
+  ui->lh_decodes_headings_label->setText(tr("  UTC   dB    T Freq    ") + tr ("Message"));
+  ui->rh_decodes_headings_label->setText(tr("  UTC   dB    T Freq    ") + tr ("Message"));
   if (m_tci_audio && ui->bandComboBox->currentText()!="OOB")
     Q_EMIT m_config.transceiver_period(m_TRperiod);
   if (!m_tci_audio) {
@@ -10326,7 +10326,7 @@ void MainWindow::on_actionEcho_triggered()
   m_bFastMode=false;
   m_bFast9=false;
   WSPR_config(true);
-  ui->lh_decodes_headings_label->setText("  UTC      Hour    Level  Doppler  Width       N       Q      DF     SNR    dBerr");
+  ui->lh_decodes_headings_label->setText(tr("  UTC      Hour    Level  Doppler  Width       N       Q      DF     SNR    dBerr"));
   //                       01234567890123456789012345678901234567
   displayWidgets(nWidgets("00000000000000000010001000000000000000"));
   fast_config(false);
@@ -10363,7 +10363,7 @@ void MainWindow::on_actionFreqCal_triggered()
   ui->RxFreqSpinBox->setValue(1500);
   setup_status_bar (true);
 //                               18:15:47      0  1  1500  1550.349     0.100    3.5   10.2
-  ui->lh_decodes_headings_label->setText("  UTC      Freq CAL Offset  fMeas       DF     Level   S/N");
+  ui->lh_decodes_headings_label->setText(tr("  UTC      Freq CAL Offset  fMeas       DF     Level   S/N"));
   ui->measure_check_box->setChecked (false);
   //                       01234567890123456789012345678901234567
   displayWidgets(nWidgets("00110100000000000000000000000100000000"));
@@ -11648,18 +11648,18 @@ void MainWindow::on_sbTR_valueChanged(int value)
       {
         if (m_TRperiod < 60)
           {
-            ui->lh_decodes_headings_label->setText("  UTC   dB   DT Freq    " + tr ("Message"));
+            ui->lh_decodes_headings_label->setText(tr("  UTC   dB   DT Freq    ") + tr ("Message"));
             if (m_mode != "FST4W")
               {
-                ui->rh_decodes_headings_label->setText("  UTC   dB   DT Freq    " + tr ("Message"));
+                ui->rh_decodes_headings_label->setText(tr("  UTC   dB   DT Freq    ") + tr ("Message"));
               }
           }
         else
           {
-            ui->lh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
+            ui->lh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
             if (m_mode != "FST4W")
               {
-                ui->rh_decodes_headings_label->setText("UTC   dB   DT Freq    " + tr ("Message"));
+                ui->rh_decodes_headings_label->setText(tr("UTC   dB   DT Freq    ") + tr ("Message"));
               }
           }
 
@@ -15672,9 +15672,9 @@ void MainWindow::ZMessage ()
 {
     QString rev = revision();
     QString versionZ = QStringLiteral(VERSION_Z);
-    QString revText = QString("Version %1 - %2").arg(versionZ, rev);
+    QString revText = tr("Version %1 - %2").arg(versionZ, rev);
     
-    QString message = QString(
+    QString message = tr(
         "<h2>WSJT-Z</h2>"
         "<p>%1</p>"
         "<p><b>Resources:</b></p>"
