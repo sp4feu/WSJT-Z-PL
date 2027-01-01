@@ -4342,16 +4342,27 @@ void MainWindow::addSpotMenu (QMenu * menu, QString const& call, MainWindow::Fre
   auto * comment_label = new QLabel {spot_menu};
   comment_label->setObjectName (QStringLiteral ("spotCommentLabel"));
   comment_label->setContentsMargins (12, 4, 12, 4);
+  // A wrapped QLabel inside a menu keeps the first-line height, which clips
+  // the diploma mark. Size the label to the full comment after every change.
   comment_label->setWordWrap (true);
-  comment_label->setMinimumWidth (340);
-  spot_menu->setMinimumWidth (360);
-  auto refresh_comment = [this, comment_label, spot_mode, band, snr, shift_hz] (bool expedition, bool diploma) {
-      comment_label->setText (tr ("Spot comment: %1")
-                              .arg (spotCommentText (spot_mode, band, snr, shift_hz, expedition, diploma)));
-    };
-  refresh_comment (false, false);
+  comment_label->setMinimumWidth (520);
+  spot_menu->setMinimumWidth (540);
   auto * comment_action = new QWidgetAction {spot_menu};
   comment_action->setDefaultWidget (comment_label);
+  auto refresh_comment = [this, comment_label, comment_action, spot_menu, spot_mode, band, snr, shift_hz]
+      (bool expedition, bool diploma) {
+      comment_label->setText (tr ("Spot comment: %1")
+                              .arg (spotCommentText (spot_mode, band, snr, shift_hz, expedition, diploma)));
+      int const width = 520;
+      int const wrapped = comment_label->heightForWidth (width);
+      int const height = qMax (wrapped > 0 ? wrapped : 0, comment_label->fontMetrics ().height () + 8);
+      comment_label->setMinimumHeight (height);
+      comment_label->resize (width, height);
+      comment_label->updateGeometry ();
+      comment_action->defaultWidget ()->updateGeometry ();
+      spot_menu->adjustSize ();
+    };
+  refresh_comment (false, false);
   spot_menu->addAction (comment_action);
 
   auto add_mark = [spot_menu] (QString const& text, QString const& object_name) {
