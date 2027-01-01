@@ -1326,7 +1326,7 @@ void DXStationMap::mousePressEvent(QMouseEvent *e)
         gridToLatLon(m_selGrid, m_selLat, m_selLon);
         update();
         showStationTooltip();
-        emit stationContextMenu(found->call, found->freqHz, found->mode, found->isLogged, e->globalPos());
+        emit stationContextMenu(found->call, found->freqHz, found->snr, found->mode, found->isLogged, e->globalPos());
         return;
     }
     // Pan: middle-click drag OR Ctrl+left-drag (immediate)

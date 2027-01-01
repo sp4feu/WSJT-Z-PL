@@ -40,7 +40,7 @@ public:
   // Sends only when the caller asks. The chosen host must be the cluster
   // this window is already connected to. The result arrives on spotSendFinished.
   void sendSpot (QString const& host, QString const& dxCall, double frequency_khz,
-                 QString const& mode, QString const& band);
+                 QString const& mode, QString const& band, QString const& comment);
 
   void setModeFilters (bool cw, bool phone, bool digi);
   bool cwFilter () const;
@@ -144,6 +144,7 @@ private:
   QString m_spotDxCall;
   QString m_spotMode;
   QString m_spotBand;
+  QString m_spotComment;
   double m_spotFrequencyKhz {0.0};
 };
 

@@ -12,6 +12,7 @@
 #include <fftw3.h>
 #include <QApplication>
 #include <QStringListModel>
+#include <QStringList>
 #include <QSettings>
 #include <QKeyEvent>
 #include <QWheelEvent>
@@ -37,6 +38,9 @@
 #include <QToolTip>
 #include <QAction>
 #include <QMenu>
+#include <QCheckBox>
+#include <QLabel>
+#include <QWidgetAction>
 #include <QButtonGroup>
 #include <QActionGroup>
 #include <QToolBar>
@@ -4283,7 +4287,36 @@ MainWindow::Frequency MainWindow::spotFrequencyHz (int freqHz) const
   return dial + freqHz;
 }
 
-void MainWindow::addSpotMenu (QMenu * menu, QString const& call, MainWindow::Frequency frequency_hz, QString const& mode)
+QString MainWindow::spotCommentText (QString const& mode, QString const& band, int snr, int shift_hz,
+                                    bool expedition, bool diploma) const
+{
+  QStringList parts;
+  if (!mode.trimmed ().isEmpty ())
+    {
+      parts << mode.trimmed ();
+    }
+  if (!band.trimmed ().isEmpty ())
+    {
+      parts << band.trimmed ();
+    }
+  parts << tr ("%1 dB").arg (snr);
+  if (shift_hz >= 0)
+    {
+      parts << tr ("%1 Hz").arg (shift_hz);
+    }
+  if (expedition)
+    {
+      parts << tr ("DX expedition");
+    }
+  if (diploma)
+    {
+      parts << tr ("diploma activity");
+    }
+  return parts.join (QLatin1Char (' '));
+}
+
+void MainWindow::addSpotMenu (QMenu * menu, QString const& call, MainWindow::Frequency frequency_hz,
+                             QString const& mode, int snr, int shift_hz)
 {
   if (!menu || !m_dxClusterWindow || frequency_hz <= 0)
     {
@@ -4305,6 +4338,40 @@ void MainWindow::addSpotMenu (QMenu * menu, QString const& call, MainWindow::Fre
     }
   auto * spot_menu = menu->addMenu (summary);
   spot_menu->setObjectName (QStringLiteral ("spotClusterMenu"));
+
+  auto * comment_label = new QLabel {spot_menu};
+  comment_label->setObjectName (QStringLiteral ("spotCommentLabel"));
+  comment_label->setContentsMargins (12, 4, 12, 4);
+  comment_label->setWordWrap (true);
+  comment_label->setMinimumWidth (340);
+  spot_menu->setMinimumWidth (360);
+  auto refresh_comment = [this, comment_label, spot_mode, band, snr, shift_hz] (bool expedition, bool diploma) {
+      comment_label->setText (tr ("Spot comment: %1")
+                              .arg (spotCommentText (spot_mode, band, snr, shift_hz, expedition, diploma)));
+    };
+  refresh_comment (false, false);
+  auto * comment_action = new QWidgetAction {spot_menu};
+  comment_action->setDefaultWidget (comment_label);
+  spot_menu->addAction (comment_action);
+
+  auto add_mark = [spot_menu] (QString const& text, QString const& object_name) {
+      auto * box = new QCheckBox {text, spot_menu};
+      box->setObjectName (object_name);
+      box->setChecked (false);
+      auto * action = new QWidgetAction {spot_menu};
+      action->setDefaultWidget (box);
+      spot_menu->addAction (action);
+      return box;
+    };
+  auto * expedition_box = add_mark (tr ("DX expedition"), QStringLiteral ("spotExpedition"));
+  auto * diploma_box = add_mark (tr ("Diploma activity"), QStringLiteral ("spotDiploma"));
+  auto update_comment = [refresh_comment, expedition_box, diploma_box] {
+      refresh_comment (expedition_box->isChecked (), diploma_box->isChecked ());
+    };
+  connect (expedition_box, &QCheckBox::toggled, spot_menu, update_comment);
+  connect (diploma_box, &QCheckBox::toggled, spot_menu, update_comment);
+  spot_menu->addSeparator ();
+
   for (DxClusterWindow::ClusterChoice const& choice : m_dxClusterWindow->clusterChoices ())
     {
       QAction * action = spot_menu->addAction (
@@ -4314,13 +4381,18 @@ void MainWindow::addSpotMenu (QMenu * menu, QString const& call, MainWindow::Fre
       QString const dx_mode = spot_mode;
       QString const dx_band = band;
       double const frequency_khz = khz;
-      connect (action, &QAction::triggered, this, [this, host, dx_call, frequency_khz, dx_mode, dx_band] {
+      connect (action, &QAction::triggered, this,
+               [this, host, dx_call, frequency_khz, dx_mode, dx_band, snr, shift_hz,
+                expedition_box, diploma_box] {
           if (!m_dxClusterWindow)
             {
               return;
             }
+          QString const comment = spotCommentText (dx_mode, dx_band, snr, shift_hz,
+                                                   expedition_box->isChecked (),
+                                                   diploma_box->isChecked ());
           m_dxClusterWindow->setLoginCall (m_config.my_callsign ());
-          m_dxClusterWindow->sendSpot (host, dx_call, frequency_khz, dx_mode, dx_band);
+          m_dxClusterWindow->sendSpot (host, dx_call, frequency_khz, dx_mode, dx_band, comment);
         });
     }
 }
@@ -4357,10 +4429,10 @@ void MainWindow::offerDecodeSpotMenu (QMenu * menu, QString const& line)
     {
       return;
     }
-  addSpotMenu (menu, call, dial + qMax (0, audio_hz), m_mode);
+  addSpotMenu (menu, call, dial + qMax (0, audio_hz), m_mode, decoded.snr (), audio_hz);
 }
 
-void MainWindow::offerMapSpotMenu (QString call, int freqHz, QString mode, bool logged, QPoint globalPos)
+void MainWindow::offerMapSpotMenu (QString call, int freqHz, int snr, QString mode, bool logged, QPoint globalPos)
 {
   call = call.trimmed ().toUpper ();
   if (!callMayBeSpotted (call, true, logged))
@@ -4368,7 +4440,9 @@ void MainWindow::offerMapSpotMenu (QString call, int freqHz, QString mode, bool 
       return;
     }
   QMenu menu;
-  addSpotMenu (&menu, call, spotFrequencyHz (freqHz), mode);
+  // Live map stations keep the audio offset. A logged station keeps the dial frequency.
+  int const shift_hz = freqHz >= 100000 ? -1 : freqHz;
+  addSpotMenu (&menu, call, spotFrequencyHz (freqHz), mode, snr, shift_hz);
   if (menu.isEmpty ())
     {
       return;

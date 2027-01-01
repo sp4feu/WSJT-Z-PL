@@ -75,7 +75,7 @@ signals:
     void stationClicked(QString call, int freqHz, QString grid);
     void stationDoubleClicked(QString call, int freqHz, QString grid);
     // Hover shows the station. Right-click selects it and asks for the spot menu.
-    void stationContextMenu(QString call, int freqHz, QString mode, bool logged, QPoint globalPos);
+    void stationContextMenu(QString call, int freqHz, int snr, QString mode, bool logged, QPoint globalPos);
 
 protected:
     void showEvent(QShowEvent *event) override;

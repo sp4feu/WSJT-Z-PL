@@ -294,6 +294,10 @@ QString DxClusterWindow::spotFrequencyText () const
 
 QString DxClusterWindow::spotComment () const
 {
+  if (!m_spotComment.trimmed ().isEmpty ())
+    {
+      return m_spotComment.trimmed ();
+    }
   QString comment = m_spotMode.trimmed ();
   if (!m_spotBand.trimmed ().isEmpty ())
     {
@@ -326,7 +330,7 @@ void DxClusterWindow::finishSpotSend (bool sent, QString const& detail)
 }
 
 void DxClusterWindow::sendSpot (QString const& host, QString const& dxCall, double frequency_khz,
-                                QString const& mode, QString const& band)
+                                QString const& mode, QString const& band, QString const& comment)
 {
   if (m_spotPending)
     {
@@ -339,6 +343,7 @@ void DxClusterWindow::sendSpot (QString const& host, QString const& dxCall, doub
   m_spotFrequencyKhz = frequency_khz;
   m_spotMode = mode.trimmed ();
   m_spotBand = band.trimmed ();
+  m_spotComment = comment.trimmed ();
 
   if (!m_running)
     {
@@ -526,8 +531,9 @@ void DxClusterWindow::confirmSummitSpot ()
           retry_or_fail (tr ("DX Summit did not list the spot. The spot was not sent."));
           return;
         }
-      finishSpotSend (true, tr ("Spot sent to %1: %2 %3 kHz %4 %5")
-                      .arg (server.name, m_spotDxCall, spotFrequencyText (), m_spotMode, m_spotBand));
+      finishSpotSend (true, tr ("Spot sent to %1: %2 %3 kHz %4 %5. Comment: %6")
+                      .arg (server.name, m_spotDxCall, spotFrequencyText (), m_spotMode, m_spotBand,
+                            spotComment ()));
     });
 }
 
@@ -560,8 +566,9 @@ void DxClusterWindow::noteTelnetSpotReply (QString const& line)
     {
       return;
     }
-  finishSpotSend (true, tr ("Spot sent to %1: %2 %3 kHz %4 %5")
-                  .arg (currentServer ().name, m_spotDxCall, spotFrequencyText (), m_spotMode, m_spotBand));
+  finishSpotSend (true, tr ("Spot sent to %1: %2 %3 kHz %4 %5. Comment: %6")
+                  .arg (currentServer ().name, m_spotDxCall, spotFrequencyText (), m_spotMode, m_spotBand,
+                        spotComment ()));
 }
 
 void DxClusterWindow::setModeFilters (bool cw, bool phone, bool digi)

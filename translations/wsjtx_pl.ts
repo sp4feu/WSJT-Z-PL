@@ -6053,6 +6053,30 @@ Sprawdź antenę</translation>
         <source>Send spot: %1 %2 kHz %3 %4</source>
         <translation>Wyślij spot: %1 %2 kHz %3 %4</translation>
     </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 dB</translation>
+    </message>
+    <message>
+        <source>%1 Hz</source>
+        <translation>%1 Hz</translation>
+    </message>
+    <message>
+        <source>DX expedition</source>
+        <translation>Wyprawa DX</translation>
+    </message>
+    <message>
+        <source>Diploma activity</source>
+        <translation>Akcja dyplomowa</translation>
+    </message>
+    <message>
+        <source>diploma activity</source>
+        <translation>akcja dyplomowa</translation>
+    </message>
+    <message>
+        <source>Spot comment: %1</source>
+        <translation>Komentarz spotu: %1</translation>
+    </message>
 </context>
 <context>
     <name>DxClusterWindow</name>
@@ -6181,8 +6205,8 @@ Sprawdź antenę</translation>
         <translation>DX Summit nie pokazał spotu. Spot nie został wysłany.</translation>
     </message>
     <message>
-        <source>Spot sent to %1: %2 %3 kHz %4 %5</source>
-        <translation>Wysłano spot do %1: %2 %3 kHz %4 %5</translation>
+        <source>Spot sent to %1: %2 %3 kHz %4 %5. Comment: %6</source>
+        <translation>Wysłano spot do %1: %2 %3 kHz %4 %5. Komentarz: %6</translation>
     </message>
 </context>
 <context>
