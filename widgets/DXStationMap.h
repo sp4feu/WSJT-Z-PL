@@ -20,6 +20,14 @@ struct PlottedStation {
     QString call, grid, mode;
     int snr = 0, freqHz = 0, period = 0;
     bool isCQ = false, forMe = false, isLogged = false;
+    QDateTime seenUtc;
+};
+
+struct TrafficLink {
+    QString from, to;
+    QDateTime seenUtc;
+    bool toMe = false;
+    bool fromMe = false;
 };
 
 class DXStationMap : public QWidget
@@ -39,7 +47,13 @@ public:
                           QString const& mode = QString());
     void tryAddCallsign(QString const& call, int freqHz, int snr, bool forMe);
     void setMyCall(QString const& call);
-    void expireStations();  // Enforce hard limit of MAX_STATIONS
+    void expireStations();  // Drop traffic older than 15 minutes, then enforce MAX_STATIONS
+    // One local FT8/FT4/FT2 decode. grid may be empty when this message has no locator;
+    // a previously remembered grid is reused. CQ updates the sender dot and draws no arc.
+    void noteTraffic(QString const& fromCall, QString const& toCall, QString const& grid,
+                     int snr, int freqHz, bool isCQ, QString const& mode = QString());
+    void setCurrentQso(QString const& call, QString const& grid);
+    void setTransmitting(bool transmitting);
     // DXCC/CQ-zone/ITU-zone/continent come from the local country-file lookup
     // (m_logBook), not QRZ.com — mainwindow pushes it in here so this panel is
     // the single place all call info is shown (was previously duplicated in
@@ -73,12 +87,22 @@ private:
     // ── Map geometry ──────────────────────────────────────────────────────────
     static constexpr int INFO_H = 0;    // bottom info panel height (removed in favor of popup tooltip)
     static constexpr int MAX_STATIONS = 300;  // Hard limit on active station list size
+    static constexpr int TRAFFIC_MAX_AGE_SEC = 15 * 60;
     QPointF project(double lon, double lat) const;
     bool    gridToLatLon(QString const& grid, double &lat, double &lon) const;
     double  haversineKm(double, double, double, double) const;
     double  bearingDeg(double, double, double, double) const;
     void    drawGridSquare(QPainter &, QString const&, QColor, QColor, int) const;
     void    drawArc(QPainter &, double, double, double, double) const;
+    void    drawTrafficArc(QPainter &, double, double, double, double, QColor, qreal) const;
+    QString cleanCall(QString call) const;
+    bool    callIsMe(QString const& call) const;
+    QString gridForCall(QString const& call) const;
+    bool    trafficFresh(QDateTime const& seenUtc) const;
+    double  trafficFade(QDateTime const& seenUtc) const;
+    void    rememberStation(QString const& call, QString const& grid, int snr, int freqHz,
+                            bool isCQ, bool forMe, QString const& mode);
+    void    dropExpiredTraffic();
     void    drawHomeMarker(QPainter &) const;
     void    drawStationMarker(QPainter &, double, double, QString const&, QColor) const;
     void    showStationTooltip();        // Show popup with station details
@@ -107,6 +131,11 @@ private:
     int       m_selSNR = 0, m_selFreqHz = 0;
     double    m_selLat = 0.0, m_selLon = 0.0;
     QList<PlottedStation> m_stations;
+    QList<TrafficLink> m_links;
+    QString   m_qsoCall;
+    QString   m_qsoGrid;
+    bool      m_transmitting = false;
+    bool      m_showLinks = true;
     int       m_currentPeriod = 0;
     QPixmap   m_worldMap;
     QPixmap   m_iaruMap;

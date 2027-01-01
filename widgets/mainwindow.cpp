@@ -6335,6 +6335,7 @@ void MainWindow::readFromStdout()                             //readFromStdout
                  && drop_far_dt));
         if (fdr_step2) continue;
       }
+      plotDecodeOnStationMap (decodedtext);
       // Z
       auto isFiltered = callsignFiltered(decodedtext0);
       addSlot(decodedtext.frequencyOffset());
@@ -7813,6 +7814,7 @@ void MainWindow::guiUpdate()
       default: break;             // determined elsewhere
     }
     m_transmitting = true;
+    syncStationMapQso ();
     transmitDisplay (true);
     statusUpdate ();
   }
@@ -8001,8 +8003,9 @@ void MainWindow::guiUpdate()
     m_sec0=nsec;
     displayDialFrequency ();
     
-    // Enforce MAX_STATIONS hard limit on DXStationMap
+    // Drop station-map traffic older than 15 minutes and refresh the current QSO.
     if (m_dxStationMap) {
+      syncStationMapQso ();
       m_dxStationMap->expireStations();
     }
   }
@@ -8072,6 +8075,7 @@ void MainWindow::stopTx()
   else Q_EMIT endTransmitMessage ();
   m_btxok = false;
   m_transmitting = false;
+  syncStationMapQso ();
   g_iptt=0;
   if (!m_tx_watchdog) {
     tx_status_label.setStyleSheet("");
@@ -8188,6 +8192,45 @@ bool MainWindow::elide_tx2_not_allowed () const
     || ((m_mode.startsWith ("FT") || "MSK144" == m_mode || "Q65" == m_mode || "FST4" == m_mode)
         && Radio::is_77bit_nonstandard_callsign (my_callsign))
     || (my_callsign != m_baseCall && !shortList (my_callsign));
+}
+
+void MainWindow::syncStationMapQso ()
+{
+  if (!m_dxStationMap) return;
+  m_dxStationMap->setMyCall (m_config.my_callsign ());
+  m_dxStationMap->setHomeGrid (m_config.my_grid ());
+  m_dxStationMap->setCurrentQso (m_hisCall, m_hisGrid);
+  m_dxStationMap->setTransmitting (m_transmitting && !m_hisCall.isEmpty ());
+}
+
+void MainWindow::plotDecodeOnStationMap (DecodedText const& dt)
+{
+  if (!m_dxStationMap) return;
+  if (m_mode != "FT8" && m_mode != "FT4" && m_mode != "FT2") return;
+  if (!dt.isStandardMessage () || dt.isLowConfidence () || dt.isTX ()) return;
+
+  QString word1 = dt.call ();
+  word1.remove ('<');
+  word1.remove ('>');
+  word1 = word1.trimmed ().toUpper ();
+  const bool isCQ = word1 == "CQ" || word1.startsWith ("CQ ") || word1 == "QRZ" || word1.startsWith ("QRZ ");
+
+  QString from = dt.transmittingCall ();
+  QString deCall;
+  QString grid;
+  dt.deCallAndGrid (deCall, grid);
+  if (from.isEmpty ()) from = deCall;
+  from.remove ('<');
+  from.remove ('>');
+
+  QString to;
+  if (!isCQ) {
+    to = word1;
+    if (!Radio::is_callsign (to) && to != "DE") return;
+  }
+  if (!Radio::is_callsign (from)) return;
+
+  m_dxStationMap->noteTraffic (from, to, grid, dt.snr (), dt.frequencyOffset (), isCQ, m_mode);
 }
 
 bool MainWindow::isCallingForMe (DecodedText const& dt, QString& call, QString& grid) const
@@ -9002,6 +9045,7 @@ void MainWindow::processMessage (DecodedText const& message, Qt::KeyboardModifie
   }
   lookup();
   m_hisGrid = ui->dxGridEntry->text();
+  syncStationMapQso ();
 
   if (m_bDoubleClicked)
     {
@@ -9458,6 +9502,8 @@ void MainWindow::clearDX ()
   m_rptSent.clear ();
   m_rptRcvd.clear ();
   m_hisCall.clear();
+  m_hisGrid.clear();
+  syncStationMapQso ();
   m_qsoStart.clear ();
   m_qsoStop.clear ();
   m_inQSOwith.clear();

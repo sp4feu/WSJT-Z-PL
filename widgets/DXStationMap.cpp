@@ -57,6 +57,9 @@ DXStationMap::DXStationMap(QWidget *parent)
     // ── Restore map selection ──────────────────────────────────────────────────
     m_useIaruMap = settings.value("DXStationMap/useIaruMap", false).toBool();
 
+    // ── Restore who-calls-whom arcs ────────────────────────────────────────────
+    m_showLinks = settings.value("DXStationMap/showLinks", true).toBool();
+
     // ── Restore font size setting ────────────────────────────────────────────────
     m_largeTickerFont = settings.value("DXStationMap/largeTickerFont", false).toBool();
 
@@ -82,6 +85,10 @@ DXStationMap::DXStationMap(QWidget *parent)
         m.addSeparator();
         m.addAction(m_useIaruMap ? tr("Show World Map") : tr("Show IARU Map"), [this]() {
             m_useIaruMap = !m_useIaruMap;
+            update();
+        });
+        m.addAction(m_showLinks ? tr("Hide who is calling whom") : tr("Show who is calling whom"), [this]() {
+            m_showLinks = !m_showLinks;
             update();
         });
         m.addSeparator();
@@ -156,7 +163,13 @@ QString DXStationMap::normalizeGrid(QString const& grid)
     return value.left(4);
 }
 
-void DXStationMap::setMyCall(QString const& call) { m_myCall = call.toUpper(); }
+void DXStationMap::setMyCall(QString const& call)
+{
+    const QString cleaned = cleanCall(call);
+    if (cleaned == m_myCall) return;
+    m_myCall = cleaned;
+    update();
+}
 
 void DXStationMap::setExtraInfo(QString const& dxcc, QString const& continent, int cqZone, int ituZone)
 {
@@ -270,7 +283,9 @@ void DXStationMap::selectStationByCall(QString const& call, QString const& grid,
 
 void DXStationMap::setHomeGrid(QString const& grid)
 {
-    m_homeGrid = normalizeGrid(grid);
+    const QString normalized = normalizeGrid(grid);
+    if (normalized == m_homeGrid) return;
+    m_homeGrid = normalized;
     if (!gridToLatLon(m_homeGrid, m_homeLat, m_homeLon)) {
         // Invalid grid; fallback to defaults
         m_homeLat = 53.0;
@@ -312,6 +327,7 @@ void DXStationMap::refreshStatusMessage()
 void DXStationMap::clearStations()
 {
     m_stations.clear();
+    m_links.clear();
     m_callGrid.clear();
     m_recentSNR.clear();
     m_tickerDbSum = 0.0;
@@ -327,6 +343,8 @@ void DXStationMap::clearStations()
 void DXStationMap::addStation(PlottedStation const& s)
 {
     PlottedStation updated = s;
+    updated.call = cleanCall(s.call);
+    if (updated.call.isEmpty()) return;
     const QString normalizedGrid = normalizeGrid(s.grid);
     const bool proceduralSignoff = isProceduralGrid(s.grid);
 
@@ -356,6 +374,7 @@ void DXStationMap::addStation(PlottedStation const& s)
         updated.forMe = false;
     }
     m_recentSNR[s.call] = updated.snr;
+    if (!updated.seenUtc.isValid()) updated.seenUtc = QDateTime::currentDateTimeUtc();
 
     for (auto &e : m_stations) {
         if (e.call == updated.call) {
@@ -394,6 +413,7 @@ void DXStationMap::addLoggedStation(QString const& call, QString const& grid, in
             e.snr = (snr != 0) ? snr : e.snr;
             e.grid = effectiveGrid;
             e.mode = mode;
+            e.seenUtc = QDateTime::currentDateTimeUtc();
             if (!mode.isEmpty()) {
                 ++m_tickerModeCounts[mode];
             }
@@ -437,6 +457,7 @@ void DXStationMap::addLoggedStation(QString const& call, QString const& grid, in
     ++m_tickerLogsSinceMidnightUtc;
     s.mode = mode;
     s.period = 0;
+    s.seenUtc = QDateTime::currentDateTimeUtc();
     addStation(s);
 }
 
@@ -455,12 +476,174 @@ void DXStationMap::tryAddCallsign(QString const& call, int freqHz, int snr, bool
     update();
 }
 
+QString DXStationMap::cleanCall(QString call) const
+{
+    call = call.trimmed().toUpper();
+    call.remove('<');
+    call.remove('>');
+    return call;
+}
+
+bool DXStationMap::callIsMe(QString const& call) const
+{
+    const QString c = cleanCall(call);
+    if (c.isEmpty() || m_myCall.isEmpty()) return false;
+    if (c == m_myCall) return true;
+    // Compound calls: compare the longer token, same idea as the base callsign.
+    auto baseOf = [](QString const& value) {
+        const int slash = value.indexOf('/');
+        if (slash < 0) return value;
+        const QString left = value.left(slash);
+        const QString right = value.mid(slash + 1);
+        return right.size() >= left.size() ? right : left;
+    };
+    return baseOf(c) == baseOf(m_myCall);
+}
+
+QString DXStationMap::gridForCall(QString const& call) const
+{
+    const QString c = cleanCall(call);
+    if (c.isEmpty()) return {};
+    if (callIsMe(c) && m_homeGrid.length() >= 4) return m_homeGrid;
+    if (!m_qsoCall.isEmpty() && cleanCall(m_qsoCall) == c) {
+        const QString qsoGrid = normalizeGrid(m_qsoGrid);
+        if (!qsoGrid.isEmpty()) return qsoGrid;
+    }
+    for (auto const& s : m_stations) {
+        if (s.call == c && !s.grid.isEmpty()) return s.grid;
+    }
+    return normalizeGrid(m_callGrid.value(c));
+}
+
+bool DXStationMap::trafficFresh(QDateTime const& seenUtc) const
+{
+    if (!seenUtc.isValid()) return true;
+    return seenUtc.secsTo(QDateTime::currentDateTimeUtc()) <= TRAFFIC_MAX_AGE_SEC;
+}
+
+double DXStationMap::trafficFade(QDateTime const& seenUtc) const
+{
+    if (!seenUtc.isValid()) return 1.0;
+    const qint64 age = qMax<qint64>(0, seenUtc.secsTo(QDateTime::currentDateTimeUtc()));
+    if (age >= TRAFFIC_MAX_AGE_SEC) return 0.0;
+    return qMax(0.18, 1.0 - double(age) / double(TRAFFIC_MAX_AGE_SEC));
+}
+
+void DXStationMap::rememberStation(QString const& call, QString const& grid, int snr, int freqHz,
+                                   bool isCQ, bool forMe, QString const& mode)
+{
+    const QString c = cleanCall(call);
+    if (c.isEmpty() || callIsMe(c)) return;
+
+    PlottedStation s;
+    s.call = c;
+    s.grid = normalizeGrid(grid);
+    s.snr = snr;
+    s.freqHz = freqHz;
+    s.isCQ = isCQ;
+    s.forMe = forMe;
+    s.mode = mode;
+    s.seenUtc = QDateTime::currentDateTimeUtc();
+    if (s.grid.isEmpty()) s.grid = gridForCall(c);
+    addStation(s);
+}
+
+void DXStationMap::noteTraffic(QString const& fromCall, QString const& toCall, QString const& grid,
+                               int snr, int freqHz, bool isCQ, QString const& mode)
+{
+    const QString from = cleanCall(fromCall);
+    QString to = cleanCall(toCall);
+    if (from.isEmpty()) return;
+
+    const QString normalizedGrid = normalizeGrid(grid);
+    if (!normalizedGrid.isEmpty()) m_callGrid[from] = normalizedGrid;
+
+    const bool fromMe = callIsMe(from);
+    const bool toMe = !isCQ && callIsMe(to);
+
+    if (!fromMe) {
+        rememberStation(from, normalizedGrid, snr, freqHz, isCQ, toMe, mode);
+    } else if (!normalizedGrid.isEmpty() && m_homeGrid.isEmpty()) {
+        setHomeGrid(normalizedGrid);
+    }
+
+    if (isCQ || to.isEmpty() || to == from) {
+        refreshStatusMessage();
+        update();
+        return;
+    }
+    if (to == "CQ" || to.startsWith("CQ ") || to == "QRZ" || to.startsWith("QRZ ") || to == "DE") {
+        refreshStatusMessage();
+        update();
+        return;
+    }
+
+    // Directed traffic: keep the latest call from each sender.
+    for (int i = 0; i < m_links.size(); ++i) {
+        if (m_links[i].from == from) {
+            m_links.removeAt(i);
+            break;
+        }
+    }
+    TrafficLink link;
+    link.from = from;
+    link.to = to;
+    link.seenUtc = QDateTime::currentDateTimeUtc();
+    link.toMe = toMe;
+    link.fromMe = fromMe;
+    m_links.append(link);
+
+    // Show the addressee when that grid is already known, so the arc has both ends.
+    if (!callIsMe(to)) {
+        const QString toGrid = gridForCall(to);
+        if (!toGrid.isEmpty()) {
+            bool known = false;
+            for (auto const& s : m_stations) {
+                if (s.call == to) { known = true; break; }
+            }
+            if (!known) rememberStation(to, toGrid, 0, 0, false, false, mode);
+        }
+    }
+
+    while (m_links.size() > MAX_STATIONS) m_links.removeFirst();
+    refreshStatusMessage();
+    update();
+}
+
+void DXStationMap::setCurrentQso(QString const& call, QString const& grid)
+{
+    const QString cleaned = cleanCall(call);
+    const QString normalized = normalizeGrid(grid);
+    if (cleaned == m_qsoCall && normalized == normalizeGrid(m_qsoGrid)) return;
+    m_qsoCall = cleaned;
+    m_qsoGrid = normalized;
+    if (!m_qsoCall.isEmpty() && !m_qsoGrid.isEmpty()) m_callGrid[m_qsoCall] = m_qsoGrid;
+    update();
+}
+
+void DXStationMap::setTransmitting(bool transmitting)
+{
+    if (m_transmitting == transmitting) return;
+    m_transmitting = transmitting;
+    update();
+}
+
+void DXStationMap::dropExpiredTraffic()
+{
+    for (int i = m_stations.size() - 1; i >= 0; --i) {
+        if (!trafficFresh(m_stations[i].seenUtc)) m_stations.removeAt(i);
+    }
+    for (int i = m_links.size() - 1; i >= 0; --i) {
+        if (!trafficFresh(m_links[i].seenUtc)) m_links.removeAt(i);
+    }
+    while (m_stations.size() > MAX_STATIONS) m_stations.removeFirst();
+    while (m_links.size() > MAX_STATIONS) m_links.removeFirst();
+}
+
 void DXStationMap::expireStations()
 {
-    // Enforce hard limit: keep only MAX_STATIONS most recent stations (evict by insertion order)
-    while (m_stations.size() > MAX_STATIONS) {
-        m_stations.removeFirst();
-    }
+    dropExpiredTraffic();
+    refreshStatusMessage();
     update();
 }
 
@@ -536,6 +719,33 @@ void DXStationMap::drawArc(QPainter &p,double lat1,double lon1,double lat2,doubl
     QPen pen(QColor(77,200,255),1.5,Qt::DashLine);
     pen.setDashPattern({5.0,3.0});
     p.setPen(pen); p.setBrush(Qt::NoBrush); p.drawPath(path);
+}
+
+void DXStationMap::drawTrafficArc(QPainter &p, double lat1, double lon1, double lat2, double lon2,
+                                  QColor color, qreal width) const
+{
+    QPainterPath path;
+    bool first = true;
+    for (int i = 0; i <= 60; ++i) {
+        const double t = double(i) / 60;
+        const double d = 2 * asin(sqrt(pow(sin((lat2 - lat1) * DEG / 2), 2)
+            + cos(lat1 * DEG) * cos(lat2 * DEG) * pow(sin((lon2 - lon1) * DEG / 2), 2)));
+        if (d < 1e-6) break;
+        const double A = sin((1 - t) * d) / sin(d), B = sin(t * d) / sin(d);
+        const double x = A * cos(lat1 * DEG) * cos(lon1 * DEG) + B * cos(lat2 * DEG) * cos(lon2 * DEG);
+        const double y = A * cos(lat1 * DEG) * sin(lon1 * DEG) + B * cos(lat2 * DEG) * sin(lon2 * DEG);
+        const double z = A * sin(lat1 * DEG) + B * sin(lat2 * DEG);
+        const double la = atan2(z, sqrt(x * x + y * y)) / DEG, lo = atan2(y, x) / DEG;
+        const QPointF pt = project(lo, la);
+        if (first) { path.moveTo(pt); first = false; } else { path.lineTo(pt); }
+    }
+    QPen pen(color, width, Qt::DashLine);
+    pen.setDashPattern({6.0, 4.0});
+    pen.setDashOffset(double(m_animFrame));
+    pen.setCapStyle(Qt::RoundCap);
+    p.setPen(pen);
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(path);
 }
 
 // Day/night terminator ("greyline"). Approximate solar position — good
@@ -725,19 +935,59 @@ void DXStationMap::paintEvent(QPaintEvent *)
         drawGridSquare(p, m_selGrid,           QColor(77,166,255,60), QColor(100,200,255), 2);
     }
 
+    // Who is calling whom: one arc per sender, only when both grids are known.
+    // CQ stays a dot and does not get an arc.
+    p.setRenderHint(QPainter::Antialiasing, true);
+    if (m_showLinks) {
+        for (auto const& link : m_links) {
+            if (!trafficFresh(link.seenUtc)) continue;
+            const QString fromGrid = gridForCall(link.from);
+            const QString toGrid = gridForCall(link.to);
+            double lat1 = 0, lon1 = 0, lat2 = 0, lon2 = 0;
+            if (!gridToLatLon(fromGrid, lat1, lon1) || !gridToLatLon(toGrid, lat2, lon2)) continue;
+            const double fade = trafficFade(link.seenUtc);
+            QColor color = (link.toMe || link.fromMe) ? QColor(255, 176, 32) : QColor(212, 255, 42);
+            color.setAlpha(int(230 * fade));
+            drawTrafficArc(p, lat1, lon1, lat2, lon2, color, (link.toMe || link.fromMe) ? 2.4 : 1.7);
+        }
+    }
+
+    // Current QSO: gold ring target, and while transmitting an arc from the home grid.
+    if (!m_qsoCall.isEmpty()) {
+        const QString qsoGrid = gridForCall(m_qsoCall);
+        double qsoLat = 0, qsoLon = 0;
+        if (gridToLatLon(qsoGrid, qsoLat, qsoLon) && m_homeGrid.length() >= 4) {
+            if (m_transmitting) {
+                drawTrafficArc(p, m_homeLat, m_homeLon, qsoLat, qsoLon, QColor(255, 70, 70), 3.0);
+            } else {
+                drawTrafficArc(p, m_homeLat, m_homeLon, qsoLat, qsoLon, QColor(255, 210, 70), 2.2);
+            }
+        }
+    }
+
     // All station dots with animation
     const double dotR = qMax(3.0, cellW * 0.12);
-    p.setRenderHint(QPainter::Antialiasing, true);
     const bool animOn = (m_animFrame & 1);   // toggles every 500ms
+
+    auto linkEndpoint = [this](QString const& call) {
+        for (auto const& link : m_links) {
+            if (!trafficFresh(link.seenUtc)) continue;
+            if (link.from == call || link.to == call) return true;
+        }
+        return false;
+    };
 
     for (auto const& s : m_stations) {
         if (s.call == m_selCall) continue;
+        if (!trafficFresh(s.seenUtc)) continue;
         double lat = 0.0, lon = 0.0;
         const bool hasGrid = !s.grid.isEmpty() && gridToLatLon(s.grid, lat, lon);
         if (!hasGrid) {
             continue;
         }
         const QPointF pt = project(lon, lat);
+        const double fade = trafficFade(s.seenUtc);
+        const bool qsoPartner = !m_qsoCall.isEmpty() && s.call == m_qsoCall;
 
         // --- Unified SNR Color Calculation ---
         QColor snrCol;
@@ -746,6 +996,13 @@ void DXStationMap::paintEvent(QPaintEvent *)
         else if (s.snr < 10)  snrCol = QColor(173, 255, 47); // Lime Green (0 to 10)
         else if (s.snr < 20)  snrCol = QColor(50, 205, 50);  // Grass Green (10 to 20)
         else                  snrCol = QColor(34, 139, 34);   // Forest Green (20 to 30)
+        snrCol.setAlpha(int(255 * fade));
+
+        if (qsoPartner) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(255, 210, 70, int(220 * fade)), 2));
+            p.drawEllipse(pt, dotR * 2.4, dotR * 2.4);
+        }
 
         if (s.isLogged) {
             // ── Logged QSO: Signal-color based ---
@@ -753,22 +1010,23 @@ void DXStationMap::paintEvent(QPaintEvent *)
             p.setPen(Qt::NoPen);
             p.drawEllipse(pt, dotR, dotR);
             p.setFont(QFont("Courier New", 7));
+            p.setPen(QColor(230, 240, 255, int(230 * fade)));
             p.drawText(QPointF(pt.x()+dotR+2, pt.y()-3), s.call.left(10));
 
         } else if (s.forMe && !s.grid.isEmpty()) {
             // ── Calling ME: Signal-color center + pulsing halo ---
             if (animOn) {
                 p.setBrush(Qt::NoBrush);
-                p.setPen(QPen(QColor(255,60,60,120), 1)); // Outer alert ring red
+                p.setPen(QPen(QColor(255,60,60, int(120 * fade)), 1)); // Outer alert ring red
                 p.drawEllipse(pt, dotR*3.5, dotR*3.5);
-                p.setPen(QPen(QColor(255,80,80,60), 1));
+                p.setPen(QPen(QColor(255,80,80, int(60 * fade)), 1));
                 p.drawEllipse(pt, dotR*5, dotR*5);
             }
             p.setPen(Qt::NoPen);
             p.setBrush(snrCol); // Use the SNR color for the center point
             p.drawEllipse(pt, dotR*1.4, dotR*1.4);
             p.setFont(QFont("Courier New", 8, QFont::Bold));
-            p.setPen(QColor(255,200,200));
+            p.setPen(QColor(255,200,200, int(240 * fade)));
             p.drawText(QPointF(pt.x()+dotR*1.5, pt.y()-4), s.call.left(12));
 
         } else if (s.isCQ) {
@@ -777,7 +1035,7 @@ void DXStationMap::paintEvent(QPaintEvent *)
             p.setPen(Qt::NoPen);
             p.drawEllipse(pt, dotR, dotR);
             p.setFont(QFont("Courier New", 7));
-            p.setPen(QColor(160,210,255)); // Keep light blue-ish label
+            p.setPen(QColor(160,210,255, int(230 * fade))); // Keep light blue-ish label
             p.drawText(QPointF(pt.x()+dotR+2, pt.y()-3), s.call.left(10));
 
         } else {
@@ -785,6 +1043,35 @@ void DXStationMap::paintEvent(QPaintEvent *)
             p.setBrush(snrCol);
             p.setPen(Qt::NoPen);
             p.drawEllipse(pt, dotR*0.85, dotR*0.85);
+            if (qsoPartner || linkEndpoint(s.call)) {
+                p.setFont(QFont("Courier New", 7, QFont::Bold));
+                p.setPen(qsoPartner ? QColor(255, 230, 140, int(240 * fade))
+                                    : QColor(230, 245, 180, int(220 * fade)));
+                p.drawText(QPointF(pt.x()+dotR+2, pt.y()-3), s.call.left(10));
+            }
+        }
+    }
+
+    // Current QSO partner may be known from the DX fields before a fresh decode lands.
+    if (!m_qsoCall.isEmpty()) {
+        bool plotted = false;
+        for (auto const& s : m_stations) {
+            if (s.call == m_qsoCall && trafficFresh(s.seenUtc) && !s.grid.isEmpty()) { plotted = true; break; }
+        }
+        double qsoLat = 0, qsoLon = 0;
+        if (!plotted && gridToLatLon(gridForCall(m_qsoCall), qsoLat, qsoLon)) {
+            const QPointF pt = project(qsoLon, qsoLat);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(255, 210, 70), 2));
+            p.drawEllipse(pt, dotR * 2.4, dotR * 2.4);
+            p.setBrush(QColor(255, 210, 70));
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(pt, dotR, dotR);
+            p.setFont(QFont("Courier New", 8, QFont::Bold));
+            p.setPen(QColor(255, 230, 140));
+            p.drawText(QPointF(pt.x() + dotR + 2, pt.y() - 3), m_qsoCall.left(12));
+            p.setRenderHint(QPainter::Antialiasing, false);
         }
     }
     p.setRenderHint(QPainter::Antialiasing, false);
@@ -868,6 +1155,7 @@ void DXStationMap::closeEvent(QCloseEvent *e)
     settings.setValue("DXStationMap/showGreyline", m_showGreyline);
     settings.setValue("DXStationMap/useIaruMap", m_useIaruMap);
     settings.setValue("DXStationMap/largeTickerFont", m_largeTickerFont);
+    settings.setValue("DXStationMap/showLinks", m_showLinks);
     QWidget::closeEvent(e);
 }
 
