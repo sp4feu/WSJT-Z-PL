@@ -12,6 +12,7 @@
 #include <fftw3.h>
 #include <QApplication>
 #include <QStringListModel>
+#include <QStringList>
 #include <QSettings>
 #include <QKeyEvent>
 #include <QWheelEvent>
@@ -36,6 +37,10 @@
 #include <QCursor>
 #include <QToolTip>
 #include <QAction>
+#include <QMenu>
+#include <QCheckBox>
+#include <QLabel>
+#include <QWidgetAction>
 #include <QButtonGroup>
 #include <QActionGroup>
 #include <QToolBar>
@@ -566,6 +571,9 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
      ui->decodedTextBrowser->addAction(ui->actionSet_Rx_Freq);
      ui->decodedTextBrowser->addAction(ui->actionQRZ_Lookup);
      ui->decodedTextBrowser->addAction(ui->actionCopy);
+  // setupUi applies ActionsContextMenu, which would hide the spot submenu.
+  ui->decodedTextBrowser->setContextMenuPolicy (Qt::CustomContextMenu);
+  ui->decodedTextBrowser2->setContextMenuPolicy (Qt::CustomContextMenu);
   ui->decodedTextBrowser->setBandActivity(true);
 
   if (m_config.psk_reporter_band_activity()) {
@@ -895,6 +903,9 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
   // Z
   connect (ui->decodedTextBrowser2, &DisplayText::leftClick, this, &MainWindow::leftClickHandler);
   connect (ui->decodedTextBrowser, &DisplayText::leftClick, this, &MainWindow::leftClickHandler);
+  connect (ui->decodedTextBrowser, &DisplayText::decodeContextMenu, this, &MainWindow::offerDecodeSpotMenu);
+  connect (ui->decodedTextBrowser2, &DisplayText::decodeContextMenu, this, &MainWindow::offerDecodeSpotMenu);
+  connect (m_dxStationMap.data (), &DXStationMap::stationContextMenu, this, &MainWindow::offerMapSpotMenu);
   ui->lh_decodes_title_label->setTextFormat(Qt::RichText);
   ui->lh_decodes_title_label->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
   ui->lh_decodes_title_label->setOpenExternalLinks(false);
@@ -4230,6 +4241,224 @@ void MainWindow::setupDxCluster ()
           m_dxClusterAction->setChecked (false);
         }
     });
+  connect (m_dxClusterWindow, &DxClusterWindow::spotSendFinished, this, [this] (bool sent, QString const& detail) {
+      showStatusMessage (detail);
+      if (sent)
+        {
+          MessageBox::information_message (this, tr ("DX Cluster"), detail);
+        }
+      else
+        {
+          MessageBox::warning_message (this, tr ("DX Cluster"), detail);
+        }
+    });
+}
+
+bool MainWindow::callMayBeSpotted (QString const& call, bool selected, bool logged) const
+{
+  if (call.size () < 3 || !Radio::is_callsign (call))
+    {
+      return false;
+    }
+  if (selected || logged || call.compare (m_hisCall, Qt::CaseInsensitive) == 0)
+    {
+      return true;
+    }
+  bool callB4 = false;
+  bool countryB4 = false;
+  bool gridB4 = false;
+  bool continentB4 = false;
+  bool CQZoneB4 = false;
+  bool ITUZoneB4 = false;
+  auto const& looked_up = m_logBook.countries ()->lookup (call);
+  m_logBook.match (call, m_mode, QString {}, looked_up, callB4, countryB4, gridB4,
+                   continentB4, CQZoneB4, ITUZoneB4);
+  return callB4;
+}
+
+MainWindow::Frequency MainWindow::spotFrequencyHz (int freqHz) const
+{
+  // Logged map stations keep the dial frequency in Hz. Live decodes keep the audio offset.
+  if (freqHz >= 100000)
+    {
+      return static_cast<Frequency> (freqHz);
+    }
+  Frequency const dial = m_freqNominal > 0 ? m_freqNominal : m_rigState.frequency ();
+  return dial + freqHz;
+}
+
+QString MainWindow::spotCommentText (QString const& mode, QString const& band, int snr, int shift_hz,
+                                    bool expedition, bool diploma) const
+{
+  QStringList parts;
+  if (!mode.trimmed ().isEmpty ())
+    {
+      parts << mode.trimmed ();
+    }
+  if (!band.trimmed ().isEmpty ())
+    {
+      parts << band.trimmed ();
+    }
+  parts << tr ("%1 dB").arg (snr);
+  if (shift_hz >= 0)
+    {
+      parts << tr ("%1 Hz").arg (shift_hz);
+    }
+  if (expedition)
+    {
+      parts << tr ("DX expedition");
+    }
+  if (diploma)
+    {
+      parts << tr ("diploma activity");
+    }
+  return parts.join (QLatin1Char (' '));
+}
+
+void MainWindow::addSpotMenu (QMenu * menu, QString const& call, MainWindow::Frequency frequency_hz,
+                             QString const& mode, int snr, int shift_hz)
+{
+  if (!menu || !m_dxClusterWindow || frequency_hz <= 0)
+    {
+      return;
+    }
+  QString const spot_mode = mode.isEmpty () ? m_mode : mode;
+  QString band = m_config.bands ()->find (frequency_hz);
+  if (band.isEmpty ())
+    {
+      band = m_currentBand;
+    }
+  double const khz = frequency_hz / 1000.0;
+  QString const summary = tr ("Send spot: %1 %2 kHz %3 %4")
+      .arg (call, QString::number (khz, 'f', 1), spot_mode, band);
+
+  if (!menu->isEmpty ())
+    {
+      menu->addSeparator ();
+    }
+  auto * spot_menu = menu->addMenu (summary);
+  spot_menu->setObjectName (QStringLiteral ("spotClusterMenu"));
+
+  auto * comment_label = new QLabel {spot_menu};
+  comment_label->setObjectName (QStringLiteral ("spotCommentLabel"));
+  comment_label->setContentsMargins (12, 4, 12, 4);
+  // A wrapped QLabel inside a menu keeps the first-line height, which clips
+  // the diploma mark. Size the label to the full comment after every change.
+  comment_label->setWordWrap (true);
+  comment_label->setMinimumWidth (520);
+  spot_menu->setMinimumWidth (540);
+  auto * comment_action = new QWidgetAction {spot_menu};
+  comment_action->setDefaultWidget (comment_label);
+  auto refresh_comment = [this, comment_label, comment_action, spot_menu, spot_mode, band, snr, shift_hz]
+      (bool expedition, bool diploma) {
+      comment_label->setText (tr ("Spot comment: %1")
+                              .arg (spotCommentText (spot_mode, band, snr, shift_hz, expedition, diploma)));
+      int const width = 520;
+      int const wrapped = comment_label->heightForWidth (width);
+      int const height = qMax (wrapped > 0 ? wrapped : 0, comment_label->fontMetrics ().height () + 8);
+      comment_label->setMinimumHeight (height);
+      comment_label->resize (width, height);
+      comment_label->updateGeometry ();
+      comment_action->defaultWidget ()->updateGeometry ();
+      spot_menu->adjustSize ();
+    };
+  refresh_comment (false, false);
+  spot_menu->addAction (comment_action);
+
+  auto add_mark = [spot_menu] (QString const& text, QString const& object_name) {
+      auto * box = new QCheckBox {text, spot_menu};
+      box->setObjectName (object_name);
+      box->setChecked (false);
+      auto * action = new QWidgetAction {spot_menu};
+      action->setDefaultWidget (box);
+      spot_menu->addAction (action);
+      return box;
+    };
+  auto * expedition_box = add_mark (tr ("DX expedition"), QStringLiteral ("spotExpedition"));
+  auto * diploma_box = add_mark (tr ("Diploma activity"), QStringLiteral ("spotDiploma"));
+  auto update_comment = [refresh_comment, expedition_box, diploma_box] {
+      refresh_comment (expedition_box->isChecked (), diploma_box->isChecked ());
+    };
+  connect (expedition_box, &QCheckBox::toggled, spot_menu, update_comment);
+  connect (diploma_box, &QCheckBox::toggled, spot_menu, update_comment);
+  spot_menu->addSeparator ();
+
+  for (DxClusterWindow::ClusterChoice const& choice : m_dxClusterWindow->clusterChoices ())
+    {
+      QAction * action = spot_menu->addAction (
+          QStringLiteral ("%1 — %2:%3").arg (choice.name, choice.host).arg (choice.port));
+      QString const host = choice.host;
+      QString const dx_call = call;
+      QString const dx_mode = spot_mode;
+      QString const dx_band = band;
+      double const frequency_khz = khz;
+      connect (action, &QAction::triggered, this,
+               [this, host, dx_call, frequency_khz, dx_mode, dx_band, snr, shift_hz,
+                expedition_box, diploma_box] {
+          if (!m_dxClusterWindow)
+            {
+              return;
+            }
+          QString const comment = spotCommentText (dx_mode, dx_band, snr, shift_hz,
+                                                   expedition_box->isChecked (),
+                                                   diploma_box->isChecked ());
+          m_dxClusterWindow->setLoginCall (m_config.my_callsign ());
+          m_dxClusterWindow->sendSpot (host, dx_call, frequency_khz, dx_mode, dx_band, comment);
+        });
+    }
+}
+
+void MainWindow::offerDecodeSpotMenu (QMenu * menu, QString const& line)
+{
+  QString const trimmed = line.trimmed ();
+  if (trimmed.isEmpty () || trimmed.contains (QLatin1String (" Tx ")))
+    {
+      return;
+    }
+  DecodedText decoded {trimmed};
+  QString call = decoded.transmittingCall ();
+  QString grid;
+  if (call.isEmpty ())
+    {
+      decoded.deCallAndGrid (call, grid);
+    }
+  call.remove (QLatin1Char ('<'));
+  call.remove (QLatin1Char ('>'));
+  call = call.trimmed ().toUpper ();
+  if (call == m_config.my_callsign ().trimmed ().toUpper ())
+    {
+      return;
+    }
+  // Right-click selected this decode. A logged QSO is also enough.
+  if (!callMayBeSpotted (call, true, false))
+    {
+      return;
+    }
+  int const audio_hz = decoded.frequencyOffset ();
+  Frequency const dial = m_freqNominal > 0 ? m_freqNominal : m_rigState.frequency ();
+  if (dial <= 0)
+    {
+      return;
+    }
+  addSpotMenu (menu, call, dial + qMax (0, audio_hz), m_mode, decoded.snr (), audio_hz);
+}
+
+void MainWindow::offerMapSpotMenu (QString call, int freqHz, int snr, QString mode, bool logged, QPoint globalPos)
+{
+  call = call.trimmed ().toUpper ();
+  if (!callMayBeSpotted (call, true, logged))
+    {
+      return;
+    }
+  QMenu menu;
+  // Live map stations keep the audio offset. A logged station keeps the dial frequency.
+  int const shift_hz = freqHz >= 100000 ? -1 : freqHz;
+  addSpotMenu (&menu, call, spotFrequencyHz (freqHz), mode, snr, shift_hz);
+  if (menu.isEmpty ())
+    {
+      return;
+    }
+  menu.exec (globalPos);
 }
 
 void MainWindow::setDxClusterVisible (bool visible)

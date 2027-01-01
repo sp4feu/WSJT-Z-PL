@@ -28,6 +28,20 @@ public:
   int serverPort () const;
   void setLoginCall (QString const& call);
 
+  struct ClusterChoice
+  {
+    QString name;
+    QString host;
+    int port {0};
+  };
+  QVector<ClusterChoice> clusterChoices () const;
+  bool clusterConnected (QString const& host) const;
+
+  // Sends only when the caller asks. The chosen host must be the cluster
+  // this window is already connected to. The result arrives on spotSendFinished.
+  void sendSpot (QString const& host, QString const& dxCall, double frequency_khz,
+                 QString const& mode, QString const& band, QString const& comment);
+
   void setModeFilters (bool cw, bool phone, bool digi);
   bool cwFilter () const;
   bool phoneFilter () const;
@@ -41,6 +55,7 @@ Q_SIGNALS:
   void closedByUser ();
   void serverChanged (QString const& host);
   void filtersChanged ();
+  void spotSendFinished (bool sent, QString const& detail);
 
 protected:
   void closeEvent (QCloseEvent * event) override;
@@ -91,6 +106,12 @@ private:
   void closeConnections ();
   static SpotMode classifySpot (double frequency_khz, QString const& comment);
   bool spotVisible (Spot const& spot) const;
+  void finishSpotSend (bool sent, QString const& detail);
+  void sendSummitSpot ();
+  void confirmSummitSpot ();
+  void noteTelnetSpotReply (QString const& line);
+  QString spotComment () const;
+  QString spotFrequencyText () const;
 
   QComboBox * m_serverCombo {nullptr};
   QLabel * m_endpointLabel {nullptr};
@@ -101,8 +122,11 @@ private:
   QTableWidget * m_table {nullptr};
   QTimer * m_timer {nullptr};
   QNetworkAccessManager * m_network {nullptr};
+  QNetworkAccessManager * m_spotNetwork {nullptr};
   QNetworkReply * m_reply {nullptr};
+  QNetworkReply * m_spotReply {nullptr};
   QTcpSocket * m_socket {nullptr};
+  QTimer * m_spotTimer {nullptr};
   QByteArray m_telnetBuffer;
   QString m_loginCall;
   bool m_telnetLoggedIn {false};
@@ -110,9 +134,18 @@ private:
   QVector<Server> m_servers;
   QVector<Spot> m_spots;
   bool m_running {false};
+  bool m_summitReady {false};
   bool m_showCw {false};
   bool m_showPhone {false};
   bool m_showDigi {true};
+  bool m_spotPending {false};
+  int m_spotConfirmTries {0};
+  QString m_spotHost;
+  QString m_spotDxCall;
+  QString m_spotMode;
+  QString m_spotBand;
+  QString m_spotComment;
+  double m_spotFrequencyKhz {0.0};
 };
 
 #endif

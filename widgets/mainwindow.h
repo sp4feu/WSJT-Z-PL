@@ -83,6 +83,7 @@ class QAction;
 class QPushButton;
 class QToolBar;
 class QPoint;
+class QMenu;
 class QFont;
 class QHostInfo;
 class EchoGraph;
@@ -1140,6 +1141,14 @@ private:
   void setupBandModeBar ();
   void setupDxCluster ();
   void setDxClusterVisible (bool visible);
+  void addSpotMenu (QMenu * menu, QString const& call, Frequency frequency_hz, QString const& mode,
+                    int snr, int shift_hz);
+  QString spotCommentText (QString const& mode, QString const& band, int snr, int shift_hz,
+                           bool expedition, bool diploma) const;
+  void offerDecodeSpotMenu (QMenu * menu, QString const& line);
+  void offerMapSpotMenu (QString call, int freqHz, int snr, QString mode, bool logged, QPoint globalPos);
+  bool callMayBeSpotted (QString const& call, bool selected, bool logged) const;
+  Frequency spotFrequencyHz (int freqHz) const;
   void updateBandModeBar ();
   void selectBandFromBar (QString const& band);
   QString bandModeBoxText () const;
