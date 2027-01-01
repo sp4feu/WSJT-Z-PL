@@ -10,6 +10,7 @@
 #include <QTextBlock>
 
 class QAction;
+class QMenu;
 class Configuration;
 class LogBook;
 class DecodedText;
@@ -49,6 +50,8 @@ public:
   Q_SIGNAL void selectCallsign (Qt::KeyboardModifiers);
   // Z
   Q_SIGNAL void leftClick (Qt::KeyboardModifiers);
+  // Right-click has already selected the line under the cursor.
+  Q_SIGNAL void decodeContextMenu (QMenu * menu, QString const& line);
 void log(QString s);
   Q_SIGNAL void erased ();
 

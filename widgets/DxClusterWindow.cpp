@@ -8,6 +8,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QLabel>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -163,6 +164,7 @@ DxClusterWindow::DxClusterWindow (QWidget * parent)
   layout->addWidget (hint);
 
   m_network = new QNetworkAccessManager {this};
+  m_spotNetwork = new QNetworkAccessManager {this};
   m_socket = new QTcpSocket {this};
   connect (m_socket, &QTcpSocket::readyRead, this, &DxClusterWindow::handleTelnetData);
   connect (m_socket, &QTcpSocket::connected, this, [this] {
@@ -181,9 +183,32 @@ DxClusterWindow::DxClusterWindow (QWidget * parent)
                  .arg (server.host)
                  .arg (server.port)
                  .arg (m_socket->errorString ()));
+      if (m_spotPending)
+        {
+          finishSpotSend (false, tr ("The spot was not sent to %1: %2")
+                          .arg (server.name, m_socket->errorString ()));
+        }
+    });
+  connect (m_socket, &QTcpSocket::disconnected, this, [this] {
+      m_telnetLoggedIn = false;
+      if (m_spotPending && currentServer ().kind == ServerKind::Telnet)
+        {
+          finishSpotSend (false, tr ("%1 %2 is not connected. The spot was not sent.")
+                          .arg (currentServer ().name, currentServer ().host));
+        }
     });
   m_timer = new QTimer {this};
   m_timer->setInterval (20000);
+  m_spotTimer = new QTimer {this};
+  m_spotTimer->setSingleShot (true);
+  m_spotTimer->setInterval (8000);
+  connect (m_spotTimer, &QTimer::timeout, this, [this] {
+      if (!m_spotPending)
+        {
+          return;
+        }
+      finishSpotSend (false, tr ("The cluster did not confirm the spot. The spot was not sent."));
+    });
   connect (m_timer, &QTimer::timeout, this, [this] {
       // Telnet clusters keep sending spots. DX Summit is polled.
       if (currentServer ().kind == ServerKind::Summit)
@@ -197,6 +222,7 @@ DxClusterWindow::DxClusterWindow (QWidget * parent)
       Q_EMIT serverChanged (server.host);
       if (m_running)
         {
+          m_summitReady = false;
           m_spots.clear ();
           applyFilters ();
           refresh ();
@@ -230,6 +256,312 @@ int DxClusterWindow::serverPort () const
 void DxClusterWindow::setLoginCall (QString const& call)
 {
   m_loginCall = call.trimmed ().toUpper ();
+}
+
+QVector<DxClusterWindow::ClusterChoice> DxClusterWindow::clusterChoices () const
+{
+  QVector<ClusterChoice> choices;
+  for (Server const& server : m_servers)
+    {
+      ClusterChoice choice;
+      choice.name = server.name;
+      choice.host = server.host;
+      choice.port = server.port;
+      choices.push_back (choice);
+    }
+  return choices;
+}
+
+bool DxClusterWindow::clusterConnected (QString const& host) const
+{
+  if (!m_running || host.isEmpty () || currentServer ().host != host)
+    {
+      return false;
+    }
+  if (currentServer ().kind == ServerKind::Summit)
+    {
+      return m_summitReady;
+    }
+  return m_socket
+      && m_socket->state () == QAbstractSocket::ConnectedState
+      && m_telnetLoggedIn;
+}
+
+QString DxClusterWindow::spotFrequencyText () const
+{
+  return QString::number (m_spotFrequencyKhz, 'f', 1);
+}
+
+QString DxClusterWindow::spotComment () const
+{
+  QString comment = m_spotMode.trimmed ();
+  if (!m_spotBand.trimmed ().isEmpty ())
+    {
+      if (!comment.isEmpty ())
+        {
+          comment += QLatin1Char (' ');
+        }
+      comment += m_spotBand.trimmed ();
+    }
+  return comment;
+}
+
+void DxClusterWindow::finishSpotSend (bool sent, QString const& detail)
+{
+  if (!m_spotPending)
+    {
+      return;
+    }
+  m_spotPending = false;
+  if (m_spotTimer)
+    {
+      m_spotTimer->stop ();
+    }
+  if (m_spotReply)
+    {
+      m_spotReply->abort ();
+      m_spotReply = nullptr;
+    }
+  Q_EMIT spotSendFinished (sent, detail);
+}
+
+void DxClusterWindow::sendSpot (QString const& host, QString const& dxCall, double frequency_khz,
+                                QString const& mode, QString const& band)
+{
+  if (m_spotPending)
+    {
+      Q_EMIT spotSendFinished (false, tr ("A spot is already being sent. The new spot was not sent."));
+      return;
+    }
+
+  m_spotHost = host;
+  m_spotDxCall = dxCall.trimmed ().toUpper ();
+  m_spotFrequencyKhz = frequency_khz;
+  m_spotMode = mode.trimmed ();
+  m_spotBand = band.trimmed ();
+
+  if (!m_running)
+    {
+      Q_EMIT spotSendFinished (false, tr ("DX Cluster is off. The spot was not sent."));
+      return;
+    }
+  if (m_loginCall.isEmpty ())
+    {
+      Q_EMIT spotSendFinished (false, tr ("Set the station callsign before sending a spot. The spot was not sent."));
+      return;
+    }
+  if (m_spotDxCall.isEmpty () || !(m_spotFrequencyKhz > 0.0))
+    {
+      Q_EMIT spotSendFinished (false, tr ("The spot needs a callsign and a frequency. The spot was not sent."));
+      return;
+    }
+  if (!clusterConnected (host))
+    {
+      QString name = host;
+      for (Server const& server : m_servers)
+        {
+          if (server.host == host)
+            {
+              name = server.name;
+              break;
+            }
+        }
+      Q_EMIT spotSendFinished (false, tr ("%1 %2 is not connected. The spot was not sent.").arg (name, host));
+      return;
+    }
+
+  m_spotPending = true;
+  if (currentServer ().kind == ServerKind::Summit)
+    {
+      sendSummitSpot ();
+      return;
+    }
+
+  QString const command = QStringLiteral ("DX %1 %2 %3\r\n")
+      .arg (spotFrequencyText (), m_spotDxCall, spotComment ());
+  m_socket->write (command.toLatin1 ());
+  m_spotTimer->start ();
+}
+
+void DxClusterWindow::sendSummitSpot ()
+{
+  Server const server = currentServer ();
+  QUrl url;
+  url.setScheme (QStringLiteral ("https"));
+  url.setHost (server.host);
+  url.setPort (server.port);
+  url.setPath (QStringLiteral ("/api/v1/spots"));
+
+  QJsonObject body;
+  body.insert (QStringLiteral ("de_call"), m_loginCall);
+  body.insert (QStringLiteral ("dx_call"), m_spotDxCall);
+  body.insert (QStringLiteral ("frequency"), spotFrequencyText ());
+  body.insert (QStringLiteral ("info"), spotComment ());
+
+  QNetworkRequest request {url};
+  request.setHeader (QNetworkRequest::UserAgentHeader, QStringLiteral ("WSJT-Z DX Cluster"));
+  request.setHeader (QNetworkRequest::ContentTypeHeader, QStringLiteral ("application/json"));
+  request.setRawHeader ("Accept", "application/json");
+  m_spotReply = m_spotNetwork->post (request, QJsonDocument {body}.toJson (QJsonDocument::Compact));
+  connect (m_spotReply, &QNetworkReply::finished, this, [this] {
+      auto * reply = m_spotReply;
+      m_spotReply = nullptr;
+      if (!reply)
+        {
+          return;
+        }
+      reply->deleteLater ();
+      if (!m_spotPending)
+        {
+          return;
+        }
+      Server const server = currentServer ();
+      if (reply->error () != QNetworkReply::NoError)
+        {
+          finishSpotSend (false, tr ("The spot was not sent to %1: %2")
+                          .arg (server.name, reply->errorString ()));
+          return;
+        }
+      QJsonParseError parse_error;
+      QJsonDocument const document = QJsonDocument::fromJson (reply->readAll (), &parse_error);
+      QString const status = document.object ().value (QStringLiteral ("status")).toString ();
+      if (parse_error.error != QJsonParseError::NoError || status != QLatin1String ("ok"))
+        {
+          QString const detail = status.isEmpty () ? reply->errorString () : status;
+          finishSpotSend (false, tr ("The spot was not sent to %1: %2").arg (server.name, detail));
+          return;
+        }
+      // DX Summit answers {"status":"ok"} even when it drops an incomplete spot.
+      // The new spot can take a moment to appear in the public list.
+      m_spotConfirmTries = 0;
+      confirmSummitSpot ();
+    });
+}
+
+void DxClusterWindow::confirmSummitSpot ()
+{
+  Server const server = currentServer ();
+  QUrl url;
+  url.setScheme (QStringLiteral ("https"));
+  url.setHost (server.host);
+  url.setPort (server.port);
+  url.setPath (QStringLiteral ("/api/v1/spots"));
+  QUrlQuery query;
+  // This endpoint ignores dx_call and returns the newest spots.
+  query.addQueryItem (QStringLiteral ("limit"), QStringLiteral ("120"));
+  url.setQuery (query);
+
+  QNetworkRequest request {url};
+  request.setHeader (QNetworkRequest::UserAgentHeader, QStringLiteral ("WSJT-Z DX Cluster"));
+  request.setRawHeader ("Accept", "application/json");
+  m_spotReply = m_spotNetwork->get (request);
+  connect (m_spotReply, &QNetworkReply::finished, this, [this] {
+      auto * reply = m_spotReply;
+      m_spotReply = nullptr;
+      if (!reply)
+        {
+          return;
+        }
+      reply->deleteLater ();
+      if (!m_spotPending)
+        {
+          return;
+        }
+      Server const server = currentServer ();
+      auto retry_or_fail = [this] (QString const& detail) {
+          ++m_spotConfirmTries;
+          if (m_spotConfirmTries < 6)
+            {
+              QTimer::singleShot (700, this, [this] {
+                  if (m_spotPending)
+                    {
+                      confirmSummitSpot ();
+                    }
+                });
+              return;
+            }
+          finishSpotSend (false, detail);
+        };
+      if (reply->error () != QNetworkReply::NoError)
+        {
+          retry_or_fail (tr ("DX Summit answered, but the spot could not be checked: %1")
+                         .arg (reply->errorString ()));
+          return;
+        }
+      QJsonParseError parse_error;
+      QJsonDocument const document = QJsonDocument::fromJson (reply->readAll (), &parse_error);
+      if (parse_error.error != QJsonParseError::NoError || !document.isArray ())
+        {
+          retry_or_fail (tr ("DX Summit answered, but the spot list could not be read."));
+          return;
+        }
+      bool found = false;
+      for (QJsonValue const& value : document.array ())
+        {
+          QJsonObject const spot = value.toObject ();
+          if (spot.value (QStringLiteral ("dx_call")).toString ().compare (m_spotDxCall, Qt::CaseInsensitive) != 0)
+            {
+              continue;
+            }
+          double const frequency = spot.value (QStringLiteral ("frequency")).toDouble ();
+          if (qAbs (frequency - m_spotFrequencyKhz) > 0.15)
+            {
+              continue;
+            }
+          QString spotter = spot.value (QStringLiteral ("de_call")).toString ().toUpper ();
+          int const suffix = spotter.indexOf (QLatin1Char ('-'));
+          if (suffix > 0)
+            {
+              spotter = spotter.left (suffix);
+            }
+          if (spotter != m_loginCall)
+            {
+              continue;
+            }
+          found = true;
+          break;
+        }
+      if (!found)
+        {
+          retry_or_fail (tr ("DX Summit did not list the spot. The spot was not sent."));
+          return;
+        }
+      finishSpotSend (true, tr ("Spot sent to %1: %2 %3 kHz %4 %5")
+                      .arg (server.name, m_spotDxCall, spotFrequencyText (), m_spotMode, m_spotBand));
+    });
+}
+
+void DxClusterWindow::noteTelnetSpotReply (QString const& line)
+{
+  if (!m_spotPending)
+    {
+      return;
+    }
+  QString const upper = line.toUpper ();
+  if (upper.contains (QLatin1String ("DUPLICATE"))
+      || upper.contains (QLatin1String ("INVALID"))
+      || upper.contains (QLatin1String ("SORRY"))
+      || upper.contains (QLatin1String ("NOT ALLOWED"))
+      || upper.contains (QLatin1String ("PERMISSION"))
+      || upper.contains (QLatin1String ("UNKNOWN COMMAND"))
+      || upper.contains (QLatin1String ("NEED A FREQUENCY")))
+    {
+      finishSpotSend (false, tr ("The spot was not sent to %1: %2")
+                      .arg (currentServer ().name, line));
+      return;
+    }
+  if (!upper.contains (m_spotDxCall))
+    {
+      return;
+    }
+  bool const frequency_seen = line.contains (spotFrequencyText ())
+      || line.contains (QString::number (m_spotFrequencyKhz, 'f', 0));
+  if (!frequency_seen)
+    {
+      return;
+    }
+  finishSpotSend (true, tr ("Spot sent to %1: %2 %3 kHz %4 %5")
+                  .arg (currentServer ().name, m_spotDxCall, spotFrequencyText (), m_spotMode, m_spotBand));
 }
 
 void DxClusterWindow::setModeFilters (bool cw, bool phone, bool digi)
@@ -267,10 +599,20 @@ void DxClusterWindow::start ()
 void DxClusterWindow::closeConnections ()
 {
   m_timer->stop ();
+  m_summitReady = false;
+  if (m_spotPending)
+    {
+      finishSpotSend (false, tr ("DX Cluster is off. The spot was not sent."));
+    }
   if (m_reply)
     {
       m_reply->abort ();
       m_reply = nullptr;
+    }
+  if (m_spotReply)
+    {
+      m_spotReply->abort ();
+      m_spotReply = nullptr;
     }
   if (m_socket)
     {
@@ -513,6 +855,7 @@ void DxClusterWindow::handleReply (QNetworkReply * reply)
   Server const server = currentServer ();
   if (reply->error () != QNetworkReply::NoError)
     {
+      m_summitReady = false;
       setStatus (tr ("Could not read spots from %1 port %2: %3")
                  .arg (server.host)
                  .arg (server.port)
@@ -524,9 +867,11 @@ void DxClusterWindow::handleReply (QNetworkReply * reply)
   QJsonDocument const document = QJsonDocument::fromJson (reply->readAll (), &parse_error);
   if (parse_error.error != QJsonParseError::NoError || !document.isArray ())
     {
+      m_summitReady = false;
       setStatus (tr ("DX Summit returned spots that could not be read."));
       return;
     }
+  m_summitReady = true;
 
   m_spots.clear ();
   QJsonArray const spots = document.array ();
@@ -649,6 +994,8 @@ void DxClusterWindow::handleTelnetLine (QString const& line)
     {
       return;
     }
+  noteTelnetSpotReply (line);
+
   if (line.contains (QLatin1String ("invalid call"), Qt::CaseInsensitive))
     {
       setStatus (tr ("Could not read spots from %1 port %2: %3")

@@ -1300,8 +1300,35 @@ void DXStationMap::mouseReleaseEvent(QMouseEvent *e)
     QWidget::mouseReleaseEvent(e);
 }
 
+PlottedStation const * DXStationMap::stationAt(QPoint const& pos, double maxDistPx) const
+{
+    PlottedStation const * found = nullptr;
+    double minDist = maxDistPx;
+    for (auto const& s : m_stations) {
+        double lat, lon;
+        if (!gridToLatLon(s.grid, lat, lon)) continue;
+        QPointF const pt = project(lon, lat);
+        double const d = hypot(pos.x() - pt.x(), pos.y() - pt.y());
+        if (d < minDist) { minDist = d; found = &s; }
+    }
+    return found;
+}
+
 void DXStationMap::mousePressEvent(QMouseEvent *e)
 {
+    if (e->button() == Qt::RightButton) {
+        PlottedStation const * found = stationAt(e->pos(), 18);
+        if (!found) return;
+        m_selCall = found->call;
+        m_selGrid = found->grid;
+        m_selSNR = found->snr;
+        m_selFreqHz = found->freqHz;
+        gridToLatLon(m_selGrid, m_selLat, m_selLon);
+        update();
+        showStationTooltip();
+        emit stationContextMenu(found->call, found->freqHz, found->mode, found->isLogged, e->globalPos());
+        return;
+    }
     // Pan: middle-click drag OR Ctrl+left-drag (immediate)
     if (e->button()==Qt::MiddleButton ||
         (e->button()==Qt::LeftButton && (e->modifiers()&Qt::ControlModifier))) {
@@ -1344,6 +1371,24 @@ void DXStationMap::mouseMoveEvent(QMouseEvent *e)
     }
 
     if (e->pos().y()>=mapH) return;
+    if (PlottedStation const * hovered = stationAt(e->pos(), 14)) {
+        double lat = 0.0, lon = 0.0;
+        gridToLatLon(hovered->grid, lat, lon);
+        double const km = haversineKm(m_homeLat, m_homeLon, lat, lon);
+        QString text = QString("<b>%1</b><br>").arg(hovered->call.toHtmlEscaped());
+        text += tr("Grid: %1<br>").arg(hovered->grid.isEmpty() ? tr("unknown") : hovered->grid.toHtmlEscaped());
+        text += QString("SNR: %1 dB<br>").arg(hovered->snr);
+        if (m_distanceInMiles) {
+            text += tr("Dist: %1 mi<br>").arg(int(km * 0.621371 + 0.5));
+        } else {
+            text += tr("Dist: %1 km<br>").arg(int(km + 0.5));
+        }
+        if (!hovered->mode.isEmpty()) {
+            text += tr("Mode: %1").arg(hovered->mode.toHtmlEscaped());
+        }
+        QToolTip::showText(e->globalPos(), text, this);
+        return;
+    }
     const double lon=(double(e->pos().x())/width())*360.0-180.0;
     const double lat=90.0-(double(e->pos().y())/mapH)*180.0;
     const int fi=int((lon+180)/20), li=int((lat+90)/10);

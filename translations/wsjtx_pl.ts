@@ -1112,6 +1112,18 @@ Przywrócona wersja Hamlib zostanie użyta po ponownym uruchomieniu</translation
         <source>&amp;Reset this item to defaults</source>
         <translation>&amp;Przywróć domyślne dla tej pozycji</translation>
     </message>
+    <message>
+        <source>Dist: %1 mi&lt;br&gt;</source>
+        <translation>Odl.: %1 mi&lt;br&gt;</translation>
+    </message>
+    <message>
+        <source>Dist: %1 km&lt;br&gt;</source>
+        <translation>Odl.: %1 km&lt;br&gt;</translation>
+    </message>
+    <message>
+        <source>Mode: %1</source>
+        <translation>Emisja: %1</translation>
+    </message>
 </context>
 <context>
     <name>DecodeHighlightingModel</name>
@@ -6037,6 +6049,10 @@ Sprawdź antenę</translation>
         <source>DX Cluster</source>
         <translation>DX Cluster</translation>
     </message>
+    <message>
+        <source>Send spot: %1 %2 kHz %3 %4</source>
+        <translation>Wyślij spot: %1 %2 kHz %3 %4</translation>
+    </message>
 </context>
 <context>
     <name>DxClusterWindow</name>
@@ -6123,6 +6139,50 @@ Sprawdź antenę</translation>
     <message>
         <source>Set the station callsign before connecting to %1 port %2.</source>
         <translation>Ustaw znak stacji przed połączeniem z %1, port %2.</translation>
+    </message>
+    <message>
+        <source>A spot is already being sent. The new spot was not sent.</source>
+        <translation>Spot jest już wysyłany. Nowy spot nie został wysłany.</translation>
+    </message>
+    <message>
+        <source>DX Cluster is off. The spot was not sent.</source>
+        <translation>DX Cluster jest wyłączony. Spot nie został wysłany.</translation>
+    </message>
+    <message>
+        <source>Set the station callsign before sending a spot. The spot was not sent.</source>
+        <translation>Ustaw znak stacji przed wysłaniem spotu. Spot nie został wysłany.</translation>
+    </message>
+    <message>
+        <source>The spot needs a callsign and a frequency. The spot was not sent.</source>
+        <translation>Spot wymaga znaku i częstotliwości. Spot nie został wysłany.</translation>
+    </message>
+    <message>
+        <source>%1 %2 is not connected. The spot was not sent.</source>
+        <translation>%1 %2 nie jest połączony. Spot nie został wysłany.</translation>
+    </message>
+    <message>
+        <source>The spot was not sent to %1: %2</source>
+        <translation>Spot nie został wysłany do %1: %2</translation>
+    </message>
+    <message>
+        <source>The cluster did not confirm the spot. The spot was not sent.</source>
+        <translation>Klaster nie potwierdził spotu. Spot nie został wysłany.</translation>
+    </message>
+    <message>
+        <source>DX Summit answered, but the spot could not be checked: %1</source>
+        <translation>DX Summit odpowiedział, ale nie można sprawdzić spotu: %1</translation>
+    </message>
+    <message>
+        <source>DX Summit answered, but the spot list could not be read.</source>
+        <translation>DX Summit odpowiedział, ale nie można odczytać listy spotów.</translation>
+    </message>
+    <message>
+        <source>DX Summit did not list the spot. The spot was not sent.</source>
+        <translation>DX Summit nie pokazał spotu. Spot nie został wysłany.</translation>
+    </message>
+    <message>
+        <source>Spot sent to %1: %2 %3 kHz %4 %5</source>
+        <translation>Wysłano spot do %1: %2 %3 kHz %4 %5</translation>
     </message>
 </context>
 <context>

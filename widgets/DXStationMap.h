@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QString>
 #include <QList>
+#include <QPoint>
 #include <QPointF>
 #include <QPixmap>
 #include <QPushButton>
@@ -73,6 +74,8 @@ public:
 signals:
     void stationClicked(QString call, int freqHz, QString grid);
     void stationDoubleClicked(QString call, int freqHz, QString grid);
+    // Hover shows the station. Right-click selects it and asks for the spot menu.
+    void stationContextMenu(QString call, int freqHz, QString mode, bool logged, QPoint globalPos);
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -111,6 +114,7 @@ private:
     void    drawHomeMarker(QPainter &) const;
     void    drawStationMarker(QPainter &, double, double, QString const&, QColor) const;
     void    showStationTooltip();        // Show popup with station details
+    PlottedStation const * stationAt(QPoint const& pos, double maxDistPx) const;
     void    drawGreyline(QPainter &) const;
     void    refreshStatusMessage();
     double  averageLoggedDb() const;

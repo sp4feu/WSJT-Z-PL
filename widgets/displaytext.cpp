@@ -56,10 +56,31 @@ DisplayText::DisplayText(QWidget *parent)
   // context menu erase action
   setContextMenuPolicy (Qt::CustomContextMenu);
   connect (this, &DisplayText::customContextMenuRequested, [this] (QPoint const& position) {
-      auto * menu = createStandardContextMenu (position);
-      menu->addAction (erase_action_);
-      menu->exec (mapToGlobal (position));
-      delete menu;
+      auto cursor = cursorForPosition (position);
+      cursor.select (QTextCursor::LineUnderCursor);
+      setTextCursor (cursor);
+      // WSJT-Z puts Ignore, Pounce, Clear, Set Rx Freq, QRZ, and Copy on this
+      // widget and the .ui file sets ActionsContextMenu after construction.
+      // Keep those actions, then let the main window add the spot submenu.
+      setFocus (Qt::MouseFocusReason);
+      QMenu menu {this};
+      QList<QAction *> const widget_actions = actions ();
+      if (!widget_actions.isEmpty ())
+        {
+          menu.addActions (widget_actions);
+        }
+      else
+        {
+          auto * standard = createStandardContextMenu (position);
+          menu.addActions (standard->actions ());
+          menu.addAction (erase_action_);
+          Q_EMIT decodeContextMenu (&menu, cursor.block ().text ());
+          menu.exec (mapToGlobal (position));
+          delete standard;
+          return;
+        }
+      Q_EMIT decodeContextMenu (&menu, cursor.block ().text ());
+      menu.exec (mapToGlobal (position));
     });
   connect (erase_action_, &QAction::triggered, this, &DisplayText::erase);
 }

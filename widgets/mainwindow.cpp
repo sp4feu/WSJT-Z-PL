@@ -36,6 +36,7 @@
 #include <QCursor>
 #include <QToolTip>
 #include <QAction>
+#include <QMenu>
 #include <QButtonGroup>
 #include <QActionGroup>
 #include <QToolBar>
@@ -566,6 +567,9 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
      ui->decodedTextBrowser->addAction(ui->actionSet_Rx_Freq);
      ui->decodedTextBrowser->addAction(ui->actionQRZ_Lookup);
      ui->decodedTextBrowser->addAction(ui->actionCopy);
+  // setupUi applies ActionsContextMenu, which would hide the spot submenu.
+  ui->decodedTextBrowser->setContextMenuPolicy (Qt::CustomContextMenu);
+  ui->decodedTextBrowser2->setContextMenuPolicy (Qt::CustomContextMenu);
   ui->decodedTextBrowser->setBandActivity(true);
 
   if (m_config.psk_reporter_band_activity()) {
@@ -895,6 +899,9 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
   // Z
   connect (ui->decodedTextBrowser2, &DisplayText::leftClick, this, &MainWindow::leftClickHandler);
   connect (ui->decodedTextBrowser, &DisplayText::leftClick, this, &MainWindow::leftClickHandler);
+  connect (ui->decodedTextBrowser, &DisplayText::decodeContextMenu, this, &MainWindow::offerDecodeSpotMenu);
+  connect (ui->decodedTextBrowser2, &DisplayText::decodeContextMenu, this, &MainWindow::offerDecodeSpotMenu);
+  connect (m_dxStationMap.data (), &DXStationMap::stationContextMenu, this, &MainWindow::offerMapSpotMenu);
   ui->lh_decodes_title_label->setTextFormat(Qt::RichText);
   ui->lh_decodes_title_label->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
   ui->lh_decodes_title_label->setOpenExternalLinks(false);
@@ -4230,6 +4237,143 @@ void MainWindow::setupDxCluster ()
           m_dxClusterAction->setChecked (false);
         }
     });
+  connect (m_dxClusterWindow, &DxClusterWindow::spotSendFinished, this, [this] (bool sent, QString const& detail) {
+      showStatusMessage (detail);
+      if (sent)
+        {
+          MessageBox::information_message (this, tr ("DX Cluster"), detail);
+        }
+      else
+        {
+          MessageBox::warning_message (this, tr ("DX Cluster"), detail);
+        }
+    });
+}
+
+bool MainWindow::callMayBeSpotted (QString const& call, bool selected, bool logged) const
+{
+  if (call.size () < 3 || !Radio::is_callsign (call))
+    {
+      return false;
+    }
+  if (selected || logged || call.compare (m_hisCall, Qt::CaseInsensitive) == 0)
+    {
+      return true;
+    }
+  bool callB4 = false;
+  bool countryB4 = false;
+  bool gridB4 = false;
+  bool continentB4 = false;
+  bool CQZoneB4 = false;
+  bool ITUZoneB4 = false;
+  auto const& looked_up = m_logBook.countries ()->lookup (call);
+  m_logBook.match (call, m_mode, QString {}, looked_up, callB4, countryB4, gridB4,
+                   continentB4, CQZoneB4, ITUZoneB4);
+  return callB4;
+}
+
+MainWindow::Frequency MainWindow::spotFrequencyHz (int freqHz) const
+{
+  // Logged map stations keep the dial frequency in Hz. Live decodes keep the audio offset.
+  if (freqHz >= 100000)
+    {
+      return static_cast<Frequency> (freqHz);
+    }
+  Frequency const dial = m_freqNominal > 0 ? m_freqNominal : m_rigState.frequency ();
+  return dial + freqHz;
+}
+
+void MainWindow::addSpotMenu (QMenu * menu, QString const& call, MainWindow::Frequency frequency_hz, QString const& mode)
+{
+  if (!menu || !m_dxClusterWindow || frequency_hz <= 0)
+    {
+      return;
+    }
+  QString const spot_mode = mode.isEmpty () ? m_mode : mode;
+  QString band = m_config.bands ()->find (frequency_hz);
+  if (band.isEmpty ())
+    {
+      band = m_currentBand;
+    }
+  double const khz = frequency_hz / 1000.0;
+  QString const summary = tr ("Send spot: %1 %2 kHz %3 %4")
+      .arg (call, QString::number (khz, 'f', 1), spot_mode, band);
+
+  if (!menu->isEmpty ())
+    {
+      menu->addSeparator ();
+    }
+  auto * spot_menu = menu->addMenu (summary);
+  spot_menu->setObjectName (QStringLiteral ("spotClusterMenu"));
+  for (DxClusterWindow::ClusterChoice const& choice : m_dxClusterWindow->clusterChoices ())
+    {
+      QAction * action = spot_menu->addAction (
+          QStringLiteral ("%1 — %2:%3").arg (choice.name, choice.host).arg (choice.port));
+      QString const host = choice.host;
+      QString const dx_call = call;
+      QString const dx_mode = spot_mode;
+      QString const dx_band = band;
+      double const frequency_khz = khz;
+      connect (action, &QAction::triggered, this, [this, host, dx_call, frequency_khz, dx_mode, dx_band] {
+          if (!m_dxClusterWindow)
+            {
+              return;
+            }
+          m_dxClusterWindow->setLoginCall (m_config.my_callsign ());
+          m_dxClusterWindow->sendSpot (host, dx_call, frequency_khz, dx_mode, dx_band);
+        });
+    }
+}
+
+void MainWindow::offerDecodeSpotMenu (QMenu * menu, QString const& line)
+{
+  QString const trimmed = line.trimmed ();
+  if (trimmed.isEmpty () || trimmed.contains (QLatin1String (" Tx ")))
+    {
+      return;
+    }
+  DecodedText decoded {trimmed};
+  QString call = decoded.transmittingCall ();
+  QString grid;
+  if (call.isEmpty ())
+    {
+      decoded.deCallAndGrid (call, grid);
+    }
+  call.remove (QLatin1Char ('<'));
+  call.remove (QLatin1Char ('>'));
+  call = call.trimmed ().toUpper ();
+  if (call == m_config.my_callsign ().trimmed ().toUpper ())
+    {
+      return;
+    }
+  // Right-click selected this decode. A logged QSO is also enough.
+  if (!callMayBeSpotted (call, true, false))
+    {
+      return;
+    }
+  int const audio_hz = decoded.frequencyOffset ();
+  Frequency const dial = m_freqNominal > 0 ? m_freqNominal : m_rigState.frequency ();
+  if (dial <= 0)
+    {
+      return;
+    }
+  addSpotMenu (menu, call, dial + qMax (0, audio_hz), m_mode);
+}
+
+void MainWindow::offerMapSpotMenu (QString call, int freqHz, QString mode, bool logged, QPoint globalPos)
+{
+  call = call.trimmed ().toUpper ();
+  if (!callMayBeSpotted (call, true, logged))
+    {
+      return;
+    }
+  QMenu menu;
+  addSpotMenu (&menu, call, spotFrequencyHz (freqHz), mode);
+  if (menu.isEmpty ())
+    {
+      return;
+    }
+  menu.exec (globalPos);
 }
 
 void MainWindow::setDxClusterVisible (bool visible)
