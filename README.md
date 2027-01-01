@@ -24,6 +24,22 @@ WSJT-Z supports **FT8**, **FT4**, **FT2**, **JT4 / JT9 / JT65**, **Q65**, **MSK1
 
 ---
 
+## Wsparcie / Support
+
+Jeśli ta modyfikacja WSJT-Z jest przydatna, możesz wesprzeć dalsze wsparcie techniczne programu.
+
+Numer konta: 35 1140 2004 0000 3802 8455 4564
+
+Revolt
+
+If this WSJT-Z modification is useful to you, you can support further technical help for this program.
+
+Account number: 35 1140 2004 0000 3802 8455 4564
+
+Revolt
+
+---
+
 ## Discussion & support
 
 - **Groups.io (questions, comments, bug reports):** https://groups.io/g/WSJT-Z/topics
